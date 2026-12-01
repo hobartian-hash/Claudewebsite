@@ -1,0 +1,444 @@
+// QA suite for crm/index.html — 30 tests × (desktop, phone).
+// Run:  node crm/qa/run.js            (all)
+//       node crm/qa/run.js 4 5        (only those test numbers)
+// Uses the Playwright already installed on the machine; adds no dependency.
+const { chromium, devices } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const OUT = __dirname;
+const NOW = '2026-12-01T10:00:00+11:00';           // Tuesday; week = Mon 30 Nov – Sun 6 Dec
+const TZ = 'Australia/Hobart';
+const ONLY = process.argv.slice(2).map(Number);
+
+// ---------- tiny static server ----------
+function serve() {
+  return new Promise(res => {
+    const s = http.createServer((req, r) => {
+      let p = decodeURIComponent(req.url.split('?')[0]);
+      if (p.endsWith('/')) p += 'index.html';
+      const f = path.join(ROOT, p);
+      if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end('nf'); }
+      r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+      fs.createReadStream(f).pipe(r);
+    }).listen(0, () => res({ s, base: `http://127.0.0.1:${s.address().port}/` }));
+  });
+}
+
+// ---------- assertions ----------
+class Fail extends Error {}
+function ok(c, msg) { if (!c) throw new Fail(msg); }
+function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Fail(`${msg}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); }
+
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\r') {}
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+// ---------- helpers bound to a page ----------
+function helpers(page, ctx, phone, base) {
+  const H = {
+    phone,
+    // Wait until the app has drawn the screen for the current URL (render sets #app[data-route]).
+    async rendered(prefix) { await page.waitForFunction(p => { const a = document.getElementById('app'); return a.dataset.route === (location.hash || '#/pipeline') && (!p || location.hash.startsWith(p)); }, prefix); },
+    async go(hash) { await page.goto(base + '#' + hash); await H.rendered('#' + hash); },
+    async nav(name) { await page.click(`[data-nav="${name}"]`); await H.rendered('#/' + name); },
+    card(title) { return page.locator('.card', { has: page.locator('.t', { hasText: new RegExp('^' + title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }); },
+    async colTitles(stage) { return page.$$eval(`.col[data-stage="${stage}"] .card .t`, els => els.map(e => e.textContent)); },
+    async colTotal(stage) { return page.textContent(`.col[data-stage="${stage}"] .tot`); },
+    async tap(sel) { const l = typeof sel === 'string' ? page.locator(sel).first() : sel; if (phone) await l.tap(); else await l.click(); },
+    async fill(sel, v) { await page.fill(sel, v); },
+    async toastText() { return page.textContent('#toast'); },
+    async stored() { return page.evaluate(() => JSON.parse(localStorage.getItem('crm.v1'))); },
+    async download(sel) {
+      const [dl] = await Promise.all([page.waitForEvent('download'), H.tap(sel)]);
+      const p = await dl.path(); return { name: dl.suggestedFilename(), text: fs.readFileSync(p, 'utf8'), path: p };
+    },
+    // Drag a card's handle to a point described by targetFn (returns viewport rect of drop target).
+    async drag(title, targetSel, { offsetY = 30 } = {}) {
+      const handle = H.card(title).locator('.handle');
+      await handle.scrollIntoViewIfNeeded();
+      const hb = await handle.boundingBox();
+      const sx = hb.x + hb.width / 2, sy = hb.y + hb.height / 2;
+      const rectOf = () => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, targetSel);
+      const vh = page.viewportSize().height;
+      if (!phone) {
+        const r = await rectOf();
+        await page.mouse.move(sx, sy); await page.mouse.down();
+        await page.mouse.move(r.x + r.w / 2, r.y + Math.min(offsetY, r.h / 2), { steps: 12 });
+        await page.mouse.up();
+        return;
+      }
+      // Phone: real touch events through CDP, so the browser produces pointerType "touch".
+      const cdp = await ctx.newCDPSession(page);
+      const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      let x = sx, y = sy;
+      await t('touchStart', x, y);
+      const navH = 62, safeTop = 70, bottom = vh - navH - 30;
+      for (let i = 0; i < 400; i++) {
+        const r = await rectOf();
+        const ty = r.y + Math.min(offsetY, r.h / 2), tx = r.x + r.w / 2;
+        if (ty > safeTop && ty < vh - navH - 80) {            // target on screen: glide there and let go
+          for (let k = 1; k <= 8; k++) await t('touchMove', x + (tx - x) * k / 8, y + (ty - y) * k / 8);
+          x = tx; y = ty; break;
+        }
+        // target off screen: hold the finger near the edge so the board auto-scrolls
+        const ey = ty > y ? bottom : safeTop - 20;
+        y = y + (ey - y) / 2; await t('touchMove', x, y);
+      }
+      await t('touchEnd', x, y);
+      await cdp.detach();
+    }
+  };
+  return H;
+}
+
+// ---------- the 30 tests ----------
+const tests = [
+  ['Pipeline loads with five stage columns in order', async ({ page, H }) => {
+    await H.go('/pipeline');
+    eq(await page.$$eval('.col .nm', e => e.map(x => x.textContent)), ['Lead', 'Call', 'Proposal', 'Won', 'Lost'], 'column order');
+    ok((await page.title()).startsWith('Pipeline'), 'page title');
+  }],
+  ['Sample data is seeded on first run (8 contacts, 10 deals)', async ({ H }) => {
+    await H.go('/pipeline');
+    const s = await H.stored();
+    eq([s.contacts.length, s.deals.length], [8, 10], 'stored counts');
+  }],
+  ['Column counts, column totals and Open/Weighted summary are correct', async ({ page, H }) => {
+    await H.go('/pipeline');
+    const counts = await page.$$eval('.col .ct', e => e.map(x => x.textContent));
+    eq(counts, ['3', '2', '2', '2', '1'], 'counts');
+    const tots = await page.$$eval('.col .tot', e => e.map(x => x.textContent));
+    eq(tots, ['$14,400', '$9,000', '$15,600', '$16,500', '$1,800'], 'totals');
+    eq(await page.textContent('[data-k=open]'), '$39,000', 'open');
+    eq(await page.textContent('[data-k=weighted]'), '$13,500', 'weighted');
+  }],
+  ['Drag a deal from Lead to Call (mouse on desktop, touch on phone)', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.drag('Brand refresh', '.col[data-stage="call"]');
+    ok((await H.colTitles('call')).includes('Brand refresh'), 'card is in Call');
+    ok(!(await H.colTitles('lead')).includes('Brand refresh'), 'card left Lead');
+    eq(await page.textContent('[data-k=weighted]'), '$15,100', 'weighted recalculated');
+    eq((await H.stored()).deals.find(d => d.title === 'Brand refresh').stage, 'call', 'saved stage');
+  }],
+  ['Drag a deal to Won updates the board and the forecast', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.drag('Website rebuild', '.col[data-stage="won"]');
+    eq(await H.colTotal('won'), '$28,500', 'won column total');
+    await H.nav('forecast');
+    eq(await page.textContent('#kWon'), '$28,500', 'forecast won');
+    eq(await page.textContent('#kWeighted'), '$6,300', 'forecast weighted');
+    eq(await page.textContent('#kRate'), '75%', 'win rate');
+  }],
+  ['Dropping a card outside any column changes nothing', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.drag('Annual report', '.toolbar h1', { offsetY: 5 });
+    ok((await H.colTitles('call')).includes('Annual report'), 'still in Call');
+    eq(await page.locator('.ghost').count(), 0, 'drag ghost cleaned up');
+    eq(await page.locator('.card.dragging').count(), 0, 'no card left faded');
+    eq(await page.locator('#dealDlg[open]').count(), 0, 'drag did not also open the dialog');
+  }],
+  ['A stage change survives a page reload', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.drag('Event microsite', '.col[data-stage="proposal"]');
+    await page.reload(); await page.waitForSelector('.board');
+    ok((await H.colTitles('proposal')).includes('Event microsite'), 'still in Proposal after reload');
+  }],
+  ['Clicking/tapping a card opens it prefilled; editing the value updates the column', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.tap(H.card('Annual report').locator('.t'));
+    await page.waitForSelector('#dealDlg[open]');
+    eq(await page.textContent('#dealDlgTitle'), 'Edit deal', 'dialog title');
+    eq(await page.inputValue('#d-title'), 'Annual report', 'title');
+    eq(await page.inputValue('#d-value'), '6500', 'value');
+    eq(await page.inputValue('#d-stage'), 'call', 'stage');
+    eq(await page.inputValue('#d-contact'), 'c7', 'contact');
+    await page.fill('#d-value', '10000');
+    await H.tap('#dealForm button[type=submit]');
+    eq(await H.colTotal('call'), '$12,500', 'call total');
+    eq(await page.locator('#dealDlg[open]').count(), 0, 'dialog closed');
+  }],
+  ['"+ Deal" creates a deal in the chosen stage, linked to its contact', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.tap('[data-act=new-deal]');
+    await page.fill('#d-title', 'Logo design');
+    await page.selectOption('#d-contact', 'c6');
+    await page.fill('#d-value', '3000');
+    await page.selectOption('#d-stage', 'proposal');
+    await page.fill('#d-close', '2026-12-20');
+    await H.tap('#dealForm button[type=submit]');
+    ok((await H.colTitles('proposal')).includes('Logo design'), 'in Proposal');
+    eq(await page.textContent('.col[data-stage="proposal"] .ct'), '3', 'proposal count');
+    await H.go('/contact/c6');
+    ok((await page.textContent('.panel:has(h2:text("Deals"))')).includes('Logo design'), 'listed on Liam’s page');
+  }],
+  ['Deal form rejects an empty name and a negative value', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.tap('[data-act=new-deal]');
+    await H.tap('#dealForm button[type=submit]');
+    eq(await page.textContent('#dealErr'), 'Give the deal a name.', 'empty name message');
+    await page.fill('#d-title', 'Bad deal'); await page.fill('#d-value', '-5');
+    await H.tap('#dealForm button[type=submit]');
+    ok((await page.textContent('#dealErr')).startsWith('Value must be'), 'negative value message');
+    ok(await page.locator('#dealDlg[open]').count() === 1, 'dialog stays open');
+    eq((await H.stored()).deals.length, 10, 'nothing saved');
+  }],
+  ['Deleting a deal removes it (after confirmation)', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.tap(H.card('Tour brochure').locator('.t'));
+    await H.tap('#dealDel');
+    eq(await H.colTitles('lost'), [], 'lost column empty');
+    ok((await page.textContent('.col[data-stage="lost"]')).includes('Drop a deal here'), 'empty-column hint');
+    eq((await H.stored()).deals.length, 9, 'stored count');
+  }],
+  ['Contacts list is alphabetical; search filters it and says when nothing matches', async ({ page, H }) => {
+    await H.go('/pipeline'); await H.nav('contacts');
+    const names = await page.$$eval('#contactList a.row .nm', e => e.map(x => x.textContent));
+    eq(names.length, 8, 'row count');
+    eq(names, [...names].sort((a, b) => a.localeCompare(b)), 'alphabetical');
+    await page.fill('#search', 'fern');
+    eq(await page.$$eval('#contactList a.row:not([hidden]) .nm', e => e.map(x => x.textContent)), ['Priya Natarajan'], 'search by company');
+    await page.fill('#search', 'zzz');
+    ok(await page.isVisible('#noMatch'), 'no-match message');
+    await page.fill('#search', '');
+    eq(await page.locator('#contactList a.row:not([hidden])').count(), 8, 'cleared');
+  }],
+  ['Adding a contact opens their new page', async ({ page, H }) => {
+    await H.go('/contacts');
+    await H.tap('[data-act=new-contact]');
+    await page.fill('#c-name', 'Ava Kowalski'); await page.fill('#c-company', 'Kowalski Joinery'); await page.fill('#c-email', 'ava@example.com');
+    await H.tap('#contactForm button[type=submit]');
+    await H.rendered('#/contact/');
+    eq(await page.textContent('h1'), 'Ava Kowalski', 'heading');
+    eq((await H.stored()).contacts.length, 9, 'stored');
+  }],
+  ['Contact form requires a name and rejects a malformed email', async ({ page, H }) => {
+    await H.go('/contacts');
+    await H.tap('[data-act=new-contact]');
+    await H.tap('#contactForm button[type=submit]');
+    eq(await page.textContent('#contactErr'), 'A name is required.', 'name message');
+    await page.fill('#c-name', 'Nobody'); await page.fill('#c-email', 'not-an-email');
+    await H.tap('#contactForm button[type=submit]');
+    ok((await page.textContent('#contactErr')).includes('email'), 'email message');
+    eq((await H.stored()).contacts.length, 8, 'nothing saved');
+  }],
+  ['Editing a contact’s details saves and persists', async ({ page, H }) => {
+    await H.go('/contact/c1');
+    await H.tap('[data-act=edit-contact]');
+    await page.fill('#c-phone', '0411 222 333'); await page.fill('#c-company', 'Harbourline Studio Pty Ltd');
+    await H.tap('#contactForm button[type=submit]');
+    await page.reload(); await page.waitForSelector('h1');
+    const facts = await page.textContent('.facts');
+    ok(facts.includes('0411 222 333') && facts.includes('Pty Ltd'), 'updated facts after reload');
+    eq(await page.getAttribute('.facts a[href^="tel:"]', 'href'), 'tel:0411222333', 'tap-to-call link');
+  }],
+  ['Contact page shows details, their deals and notes newest first', async ({ page, H }) => {
+    await H.go('/contact/c1');
+    eq(await page.textContent('h1'), 'Sarah Mitchell', 'name');
+    eq(await page.getAttribute('.facts a[href^="mailto:"]', 'href'), 'mailto:sarah@example.com', 'email link');
+    const deals = await page.$$eval('.deal-row', e => e.map(x => x.textContent));
+    ok(deals.length === 2 && deals.some(d => d.includes('Website rebuild')) && deals.some(d => d.includes('SEO audit')), 'both deals');
+    const notes = await page.$$eval('.note .txt', e => e.map(x => x.textContent));
+    ok(notes[0].startsWith('Liked the first draft') && notes[1].startsWith('Intro call'), 'newest first');
+    eq(await page.inputValue('#ns-text'), 'Send revised proposal', 'next step shown');
+  }],
+  ['Adding a note persists after reload; deleting it removes it', async ({ page, H }) => {
+    await H.go('/contact/c1');
+    await page.fill('#note-text', 'Called — she’ll decide by Friday.');
+    await H.tap('#noteForm button[type=submit]');
+    eq(await page.textContent('.note .txt'), 'Called — she’ll decide by Friday.', 'new note on top');
+    await page.reload(); await page.waitForSelector('.note');
+    eq(await page.textContent('.note .txt'), 'Called — she’ll decide by Friday.', 'survives reload');
+    await H.tap('.note [data-act=delete-note]');
+    eq(await page.locator('.note').count(), 2, 'deleted');
+  }],
+  ['Setting a next step with a due date puts it in this week’s follow-ups', async ({ page, H }) => {
+    await H.go('/contact/c6');
+    await page.fill('#ns-text', 'Send quote'); await page.fill('#ns-due', '2026-12-03');
+    await H.tap('#nextForm button[type=submit]');
+    await H.nav('followups');
+    ok((await page.textContent('#thisweek')).includes('Liam Walsh'), 'Liam in this week');
+    eq(await page.textContent('#fuBadge'), '6', 'nav badge');
+  }],
+  ['A next step can’t be saved without a due date', async ({ page, H }) => {
+    await H.go('/contact/c6');
+    await page.fill('#ns-text', 'Send quote');
+    await H.tap('#nextForm button[type=submit]');
+    ok((await page.textContent('#nextErr')).includes('due date'), 'message');
+    eq((await H.stored()).contacts.find(c => c.id === 'c6').nextStep, '', 'not saved');
+  }],
+  ['Follow-ups: overdue and due-this-week (Mon–Sun) are right; later ones excluded', async ({ page, H }) => {
+    await H.go('/followups');
+    ok((await page.textContent('.toolbar .sumline')).includes('30 Nov – 6 Dec'), 'week label');
+    eq(await page.$$eval('#overdue .who', e => e.map(x => x.textContent)), ["James O'Brien"], 'overdue');
+    eq(await page.$$eval('#thisweek .who', e => e.map(x => x.textContent)), ['Grace Thompson', 'Sarah Mitchell', 'Priya Natarajan', 'Mei Chen'], 'this week, by date');
+    ok(!(await page.textContent('#app')).includes('Tom Fletcher'), 'Tom (11 Dec) not shown');
+    ok((await page.textContent('#thisweek')).includes('Today'), 'today tag');
+    eq(await page.textContent('#fuBadge'), '5', 'badge');
+  }],
+  ['"Done" clears the follow-up, logs it as a note and lowers the badge', async ({ page, H }) => {
+    await H.go('/followups');
+    await H.tap(page.locator('#thisweek .fu', { hasText: 'Grace Thompson' }).locator('[data-act=done-step]'));
+    eq(await page.locator('#thisweek .fu').count(), 3, 'one fewer');
+    eq(await page.textContent('#fuBadge'), '4', 'badge');
+    await H.go('/contact/c7');
+    eq(await page.textContent('.note .txt'), 'Done: Send case study', 'logged');
+    eq(await page.inputValue('#ns-text'), '', 'step cleared');
+  }],
+  ['"+1 week" moves a follow-up out of this week (overdue ones from today)', async ({ page, H }) => {
+    await H.go('/followups');
+    await H.tap(page.locator('.fu', { hasText: 'Mei Chen' }).locator('[data-act=snooze]'));
+    await H.tap(page.locator('.fu', { hasText: "James O'Brien" }).locator('[data-act=snooze]'));
+    const s = await H.stored();
+    eq(s.contacts.find(c => c.id === 'c5').nextStepDue, '2026-12-12', 'Mei +7 from her date');
+    eq(s.contacts.find(c => c.id === 'c2').nextStepDue, '2026-12-08', 'James +7 from today');
+    eq(await page.locator('#overdue .fu').count(), 0, 'overdue empty');
+    eq(await page.locator('#thisweek .fu').count(), 3, 'this week');
+  }],
+  ['Forecast KPIs: open, weighted, won and win rate', async ({ page, H }) => {
+    await H.go('/forecast');
+    eq(await page.textContent('#kOpen'), '$39,000', 'open');
+    eq(await page.textContent('#kWeighted'), '$13,500', 'weighted');
+    eq(await page.textContent('#kWon'), '$16,500', 'won');
+    eq(await page.textContent('#kRate'), '67%', 'win rate');
+  }],
+  ['Forecast by-stage and by-month tables reconcile to the weighted total', async ({ page, H }) => {
+    await H.go('/forecast');
+    const st = await page.$$eval('#byStage tbody tr', r => r.map(x => [...x.cells].map(c => c.textContent)));
+    eq(st, [['Lead', '3', '$14,400', '10%', '$1,440'], ['Call', '2', '$9,000', '30%', '$2,700'], ['Proposal', '2', '$15,600', '60%', '$9,360']], 'by stage');
+    eq(await page.textContent('#byStage tfoot td:last-child'), '$13,500', 'stage total');
+    const mo = await page.$$eval('#byMonth tr', r => r.map(x => [x.cells[0].textContent, x.cells[2].textContent]));
+    eq(mo[0], ['Dec 2026', '$12,060'], 'December');
+    eq(mo[1], ['Jan 2027', '$1,220'], 'January');
+    eq(mo[mo.length - 1], ['No close date', '$220'], 'undated');
+    const sum = mo.reduce((n, r) => n + Number(r[1].replace(/[$,]/g, '')), 0);
+    eq(sum, 13500, 'months sum to weighted');
+  }],
+  ['Deals CSV: header, every deal, correct values, quoting and formula guard', async ({ page, H }) => {
+    await H.go('/pipeline');
+    await H.tap('[data-act=new-deal]');
+    await page.fill('#d-title', '=SUM(A1), "big" one'); await page.fill('#d-value', '500');
+    await H.tap('#dealForm button[type=submit]');
+    await H.go('/data');
+    const f = await H.download('[data-act=export-deals]');
+    eq(f.name, 'crm-deals-2026-12-01.csv', 'filename');
+    const rows = parseCSV(f.text);
+    eq(rows[0], ['Deal', 'Contact', 'Company', 'Stage', 'Value (AUD)', 'Chance', 'Weighted (AUD)', 'Expected close', 'Last updated'], 'header');
+    eq(rows.length, 12, 'header + 11 deals');
+    const wr = rows.find(r => r[0] === 'Website rebuild');
+    eq(wr.slice(0, 7), ['Website rebuild', 'Sarah Mitchell', 'Harbourline Studio', 'Proposal', '12000', '60%', '7200'], 'row values');
+    ok(rows.some(r => r[0] === `'=SUM(A1), "big" one`), 'comma/quotes escaped and formula neutralised');
+    ok(rows.every(r => r.length === 9), 'every row has 9 columns');
+  }],
+  ['Contacts CSV: every contact with next step, open value and latest note', async ({ H }) => {
+    await H.go('/data');
+    const f = await H.download('[data-act=export-contacts]');
+    const rows = parseCSV(f.text);
+    eq(rows.length, 9, 'header + 8');
+    const s = rows.find(r => r[0] === 'Sarah Mitchell');
+    eq([s[4], s[5], s[6], s[7]], ['Send revised proposal', '2026-12-02', '12000', '2'], 'Sarah');
+    ok(s[8].startsWith('Liked the first draft'), 'latest note');
+    ok(rows.some(r => r[0] === "James O'Brien"), 'apostrophe intact');
+  }],
+  ['Backup → delete everything → restore brings all data back', async ({ page, H }) => {
+    await H.go('/data');
+    const b = await H.download('[data-act=backup]');
+    await H.tap('[data-act=wipe]');
+    eq(((await H.stored()).deals || []).length, 0, 'wiped');
+    await H.nav('pipeline');
+    eq(await page.locator('.card').count(), 0, 'board empty');
+    await H.nav('data');
+    await page.setInputFiles('#restore', b.path);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('crm.v1')).deals.length === 10);
+    await H.nav('pipeline');
+    eq(await page.locator('.card').count(), 10, 'restored');
+  }],
+  ['Deleting a contact keeps their deals, unlinked', async ({ page, H }) => {
+    await H.go('/contact/c2');
+    await H.tap('[data-act=delete-contact]');
+    await H.rendered('#/contacts');
+    eq(await page.locator('#contactList a.row').count(), 7, 'contact gone');
+    await H.nav('pipeline');
+    ok((await H.card('Newsletter sponsorship').textContent()).includes('No contact'), 'deal kept, unlinked');
+  }],
+  ['HTML typed into a name is shown as text, never run', async ({ page, H }) => {
+    await H.go('/contacts');
+    await H.tap('[data-act=new-contact]');
+    await page.fill('#c-name', '<img src=x onerror="window.__xss=1">Bob');
+    await H.tap('#contactForm button[type=submit]');
+    await H.rendered('#/contact/');
+    ok((await page.textContent('h1')).startsWith('<img'), 'literal text in heading');
+    await H.nav('contacts');
+    eq(await page.evaluate(() => window.__xss), undefined, 'script did not run');
+    eq(await page.locator('#app img').count(), 0, 'no element injected');
+  }],
+  ['Every page fits the screen with no sideways scroll; nav always reachable; bad link handled', async ({ page, H }) => {
+    const vw = page.viewportSize().width, vh = page.viewportSize().height;
+    for (const r of ['/pipeline', '/contacts', '/contact/c1', '/followups', '/forecast', '/data', '/contact/nope']) {
+      await H.go(r);
+      const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+      ok(sw <= vw, `${r}: page is ${sw}px wide in a ${vw}px screen`);
+      for (const n of ['pipeline', 'contacts', 'followups', 'forecast', 'data']) {
+        const b = await page.locator(`[data-nav="${n}"]`).boundingBox();
+        ok(b && b.x >= 0 && b.x + b.width <= vw && b.y >= 0 && b.y + b.height <= vh, `${r}: nav "${n}" on screen`);
+        if (H.phone) ok(b.height >= 40, `${r}: nav "${n}" tap target ${Math.round(b.height)}px tall`);
+      }
+    }
+    eq(await page.textContent('h1'), 'Contact not found', 'unknown contact');
+  }],
+];
+
+// ---------- runner ----------
+(async () => {
+  const { s, base } = await serve();
+  const browser = await chromium.launch();
+  const configs = [
+    { name: 'desktop', opts: { viewport: { width: 1280, height: 800 } }, phone: false },
+    { name: 'phone', opts: { ...devices['iPhone 13'] }, phone: true },
+  ];
+  const results = [];
+  for (let i = 0; i < tests.length; i++) {
+    const n = i + 1;
+    if (ONLY.length && !ONLY.includes(n)) continue;
+    const [title, fn] = tests[i];
+    const row = { n, title };
+    for (const cfg of configs) {
+      const ctx = await browser.newContext({ ...cfg.opts, timezoneId: TZ, locale: 'en-AU', acceptDownloads: true });
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date(NOW));
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      page.on('dialog', d => d.accept());
+      page.setDefaultTimeout(5000);
+      const H = helpers(page, ctx, cfg.phone, base);
+      let status = 'PASS', detail = '';
+      try { await fn({ page, ctx, H }); if (errors.length) throw new Fail('console error: ' + errors[0]); }
+      catch (e) { status = 'FAIL'; detail = (e.message || String(e)).split('\n')[0].slice(0, 220); }
+      row[cfg.name] = status; if (detail) row[cfg.name + 'Detail'] = detail;
+      await ctx.close();
+    }
+    results.push(row);
+    console.log(`${String(n).padStart(2)}  ${row.desktop === 'PASS' ? '✓' : '✗'} desktop  ${row.phone === 'PASS' ? '✓' : '✗'} phone  ${title}` +
+      (row.desktopDetail ? `\n      desktop: ${row.desktopDetail}` : '') + (row.phoneDetail ? `\n      phone:   ${row.phoneDetail}` : ''));
+  }
+  await browser.close(); s.close();
+  const passed = results.filter(r => r.desktop === 'PASS' && r.phone === 'PASS').length;
+  console.log(`\n${passed}/${results.length} tests pass at both widths`);
+  if (!ONLY.length) fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+  process.exit(passed === results.length ? 0 : 1);
+})();
