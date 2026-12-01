@@ -1,17 +1,28 @@
-<!doctype html>
-<html lang="en-AU">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#26241F">
 <title>Pipeline CRM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{
   --paper:#F1EFEA;--raised:#FAF8F4;--ink:#26241F;--muted:#6B665D;--line:#DDD8CF;
   --accent:#3F6E8C;--brass:#C08A3E;--panel:#E7E3DB;--good:#3E7B4F;--bad:#A4473B;
-  --r:.4rem;--nav-h:0px;
+  --field:#FFFFFF;--over:#DDE3E6;--on-accent:#FFFFFF;--dashed:#C9C3B8;--handle:#A8A194;--card-hover:#BDB6AA;
+  --bar-bg:#26241F;--bar-fg:#CFCAC0;--bar-on:#FFFFFF;--bar-on-bg:rgba(255,255,255,.1);
+  --late-bg:#F3DCD7;--today-bg:#F2E3CC;--today-fg:#8A5C1C;--won-bg:#DCEBDF;
+  --shadow:rgba(0,0,0,.2);--backdrop:rgba(38,36,31,.45);
+  --r:.4rem;--nav-h:0px;--gut:max(20px, env(safe-area-inset-left, 0px));--gut-r:max(20px, env(safe-area-inset-right, 0px));
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1B1A17;--raised:#24221E;--ink:#ECE8E0;--muted:#A6A095;--line:#3A3731;
+  --accent:#78A7C6;--brass:#D6A257;--panel:#2C2A25;--good:#86C495;--bad:#E58F80;
+  --field:#1F1D1A;--over:#2B3A45;--on-accent:#10181E;--dashed:#4D4941;--handle:#777166;--card-hover:#5A554C;
+  --bar-bg:#111010;--bar-fg:#B9B3A8;--bar-on:#FFFFFF;--bar-on-bg:rgba(255,255,255,.12);
+  --late-bg:#4A2A25;--today-bg:#47371E;--today-fg:#E9BB72;--won-bg:#23402B;
+  --shadow:rgba(0,0,0,.55);--backdrop:rgba(0,0,0,.6);color-scheme:dark;}}
+:root[data-theme="dark"]{--paper:#1B1A17;--raised:#24221E;--ink:#ECE8E0;--muted:#A6A095;--line:#3A3731;
+  --accent:#78A7C6;--brass:#D6A257;--panel:#2C2A25;--good:#86C495;--bad:#E58F80;
+  --field:#1F1D1A;--over:#2B3A45;--on-accent:#10181E;--dashed:#4D4941;--handle:#777166;--card-hover:#5A554C;
+  --bar-bg:#111010;--bar-fg:#B9B3A8;--bar-on:#FFFFFF;--bar-on-bg:rgba(255,255,255,.12);
+  --late-bg:#4A2A25;--today-bg:#47371E;--today-fg:#E9BB72;--won-bg:#23402B;
+  --shadow:rgba(0,0,0,.55);--backdrop:rgba(0,0,0,.6);color-scheme:dark;}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font-size:15px;line-height:1.45}
@@ -22,10 +33,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:40px;padding:.45rem .9rem;border:1px solid var(--line);background:var(--raised);border-radius:var(--r);text-decoration:none;color:var(--ink);white-space:nowrap}
 .btn:hover{border-color:var(--muted)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .btn.danger{color:var(--bad)}
+.btn.danger-fill{background:var(--bad);border-color:var(--bad);color:var(--on-accent)}
 .btn.small{min-height:34px;padding:.25rem .6rem;font-size:.85rem}
-input,select,textarea{width:100%;min-height:42px;padding:.5rem .6rem;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+input,select,textarea{width:100%;min-height:42px;padding:.5rem .6rem;border:1px solid var(--line);border-radius:var(--r);background:var(--field)}
 textarea{min-height:84px;resize:vertical}
 input:focus,select:focus,textarea:focus,.btn:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 label{display:block;font-size:.8rem;color:var(--muted);margin:.7rem 0 .25rem;font-weight:600}
@@ -33,17 +45,18 @@ label{display:block;font-size:.8rem;color:var(--muted);margin:.7rem 0 .25rem;fon
 .small{font-size:.85rem}
 
 /* Shell */
-.top{position:sticky;top:0;z-index:20;background:var(--ink);color:var(--paper)}
-.top-in{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:1.5rem;padding:.6rem 1.25rem}
-.brand{font-weight:800;letter-spacing:.02em;color:var(--paper);text-decoration:none;font-size:1.05rem}
+.top{position:sticky;top:env(safe-area-inset-top, 0px);z-index:20;background:var(--bar-bg);color:var(--bar-on)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);z-index:25;background:var(--bar-bg)}
+.top-in{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:1.5rem;padding-block:.6rem;padding-left:var(--gut);padding-right:var(--gut-r)}
+.brand{font-weight:800;letter-spacing:.02em;color:var(--bar-on);text-decoration:none;font-size:1.05rem}
 .brand span{color:var(--brass)}
 .nav{display:flex;gap:.25rem}
-.nav a{color:#cfcac0;text-decoration:none;padding:.45rem .7rem;border-radius:var(--r);display:flex;align-items:center;gap:.35rem;font-weight:600;font-size:.92rem}
-.nav a.on{color:#fff;background:rgba(255,255,255,.1)}
+.nav a{color:var(--bar-fg);text-decoration:none;padding:.45rem .7rem;border-radius:var(--r);display:flex;align-items:center;gap:.35rem;font-weight:600;font-size:.92rem}
+.nav a.on{color:var(--bar-on);background:var(--bar-on-bg)}
 .nav .ico{display:none}
-.badge{display:inline-block;min-width:1.3em;padding:0 .35em;border-radius:1em;background:var(--brass);color:#fff;font-size:.72rem;text-align:center;line-height:1.5}
+.badge{display:inline-block;min-width:1.3em;padding:0 .35em;border-radius:1em;background:var(--brass);color:var(--on-accent);font-size:.72rem;text-align:center;line-height:1.5}
 .badge:empty{display:none}
-main{max-width:1400px;margin:0 auto;padding:1.25rem 1.25rem 3rem}
+main{max-width:1400px;margin:0 auto;padding-block:1.25rem 3rem;padding-left:var(--gut);padding-right:var(--gut-r)}
 .toolbar{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
 .toolbar .grow{flex:1}
 .panel{background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:1rem}
@@ -53,7 +66,7 @@ main{max-width:1400px;margin:0 auto;padding:1.25rem 1.25rem 3rem}
 .sumline b{color:var(--ink)}
 .board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem;align-items:start}
 .col{background:var(--panel);border-radius:var(--r);padding:.5rem;min-height:160px;border:2px solid transparent;transition:border-color .1s,background .1s}
-.col.over{border-color:var(--accent);background:#dde3e6}
+.col.over{border-color:var(--accent);background:var(--over)}
 .col-h{display:flex;align-items:baseline;gap:.4rem;padding:.2rem .3rem .5rem}
 .col-h .nm{font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.78rem}
 .col-h .ct{color:var(--muted);font-size:.8rem}
@@ -61,32 +74,32 @@ main{max-width:1400px;margin:0 auto;padding:1.25rem 1.25rem 3rem}
 .col[data-stage=won] .nm{color:var(--good)}
 .col[data-stage=lost] .nm{color:var(--bad)}
 .cards{display:flex;flex-direction:column;gap:.5rem;min-height:60px}
-.empty-col{color:var(--muted);font-size:.82rem;text-align:center;padding:1rem .5rem;border:1px dashed #c9c3b8;border-radius:var(--r)}
+.empty-col{color:var(--muted);font-size:.82rem;text-align:center;padding:1rem .5rem;border:1px dashed var(--dashed);border-radius:var(--r)}
 .card{position:relative;background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:.6rem .7rem .6rem 1.9rem;cursor:grab;user-select:none;-webkit-user-select:none}
-.card:hover{border-color:#bdb6aa}
+.card:hover{border-color:var(--card-hover)}
 .card.dragging{opacity:.35}
-.card .handle{position:absolute;left:0;top:0;bottom:0;width:1.6rem;display:flex;align-items:center;justify-content:center;color:#a8a194;touch-action:none;font-size:1rem;letter-spacing:-2px}
+.card .handle{position:absolute;left:0;top:0;bottom:0;width:1.6rem;display:flex;align-items:center;justify-content:center;color:var(--handle);touch-action:none;font-size:1rem;letter-spacing:-2px}
 .card .t{font-weight:600;line-height:1.3}
 .card .m{display:flex;justify-content:space-between;gap:.5rem;margin-top:.3rem;font-size:.82rem;color:var(--muted)}
 .card .m b{color:var(--ink)}
 .card .m a{color:var(--muted)}
 .card .d{font-size:.78rem;color:var(--muted);margin-top:.15rem}
 .card .d.late{color:var(--bad)}
-.ghost{position:fixed;z-index:100;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.2);transform:rotate(1.5deg);opacity:.95;cursor:grabbing}
+.ghost{position:fixed;z-index:100;pointer-events:none;box-shadow:0 10px 30px var(--shadow);transform:rotate(1.5deg);opacity:.95;cursor:grabbing}
 body.is-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 
 /* Lists */
 .list{background:var(--raised);border:1px solid var(--line);border-radius:var(--r)}
 .row{display:grid;grid-template-columns:1.4fr 1.2fr 1fr 1.8fr;gap:.75rem;align-items:center;padding:.75rem 1rem;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)}
 .row:first-child{border-top:0}
-a.row:hover{background:#fff}
+a.row:hover{background:var(--field)}
 .row .nm{font-weight:600}
 .row.head{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
 .pill{display:inline-block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:.1rem .45rem;border-radius:1em;background:var(--panel);color:var(--muted)}
-.pill.late{background:#f3dcd7;color:var(--bad)}
-.pill.today{background:#f2e3cc;color:#8a5c1c}
-.pill.won{background:#dcebdf;color:var(--good)}
-.pill.lost{background:#f3dcd7;color:var(--bad)}
+.pill.late{background:var(--late-bg);color:var(--bad)}
+.pill.today{background:var(--today-bg);color:var(--today-fg)}
+.pill.won{background:var(--won-bg);color:var(--good)}
+.pill.lost{background:var(--late-bg);color:var(--bad)}
 
 /* Contact page */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
@@ -128,8 +141,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .bar i{display:block;height:100%;background:var(--accent)}
 
 /* Dialogs */
-dialog{border:0;border-radius:.6rem;padding:0;width:min(480px,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);background:var(--raised);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
-dialog::backdrop{background:rgba(38,36,31,.45)}
+dialog{border:0;border-radius:.6rem;padding:0;width:min(480px,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);background:var(--raised);color:var(--ink);box-shadow:0 20px 60px var(--shadow)}
+dialog::backdrop{background:var(--backdrop)}
 dialog form{padding:1.1rem 1.2rem 1.2rem}
 dialog h2{font-size:1.15rem}
 .dlg-btns{display:flex;gap:.5rem;margin-top:1.1rem;align-items:center}
@@ -144,9 +157,10 @@ dialog h2{font-size:1.15rem}
 @media (max-width:760px){
   :root{--nav-h:62px}
   body{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
-  .top-in{padding:.65rem 1rem}
-  main{padding:1rem 1rem 2rem}
-  .nav{position:fixed;left:0;right:0;bottom:0;background:var(--ink);justify-content:space-around;gap:0;padding:.3rem .25rem calc(.3rem + env(safe-area-inset-bottom));border-top:1px solid #000;z-index:30}
+  :root{--gut:max(16px, env(safe-area-inset-left, 0px));--gut-r:max(16px, env(safe-area-inset-right, 0px))}
+  .top-in{padding-block:.65rem}
+  main{padding-block:1rem 2rem}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:var(--bar-bg);justify-content:space-around;gap:0;padding:.3rem calc(.25rem + env(safe-area-inset-right, 0px)) calc(.3rem + env(safe-area-inset-bottom, 0px)) calc(.25rem + env(safe-area-inset-left, 0px));border-top:1px solid var(--bar-bg);z-index:30}
   .nav a{flex-direction:column;gap:.1rem;font-size:.68rem;padding:.3rem .2rem;min-width:56px;position:relative;font-weight:600}
   .nav .ico{display:block;font-size:1.15rem;line-height:1}
   .nav .badge{position:absolute;top:0;right:.4rem}
@@ -177,17 +191,15 @@ dialog h2{font-size:1.15rem}
   .two{grid-template-columns:1fr}
 }
 </style>
-</head>
-<body>
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="#/pipeline">Pipeline<span>.</span></a>
+    <a class="brand" href="#pipeline">Pipeline<span>.</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="#/pipeline" data-nav="pipeline"><span class="ico" aria-hidden="true">▦</span>Pipeline</a>
-      <a href="#/contacts" data-nav="contacts"><span class="ico" aria-hidden="true">☺</span>Contacts</a>
-      <a href="#/followups" data-nav="followups"><span class="ico" aria-hidden="true">◷</span>Follow-ups <span class="badge" id="fuBadge"></span></a>
-      <a href="#/forecast" data-nav="forecast"><span class="ico" aria-hidden="true">↗</span>Forecast</a>
-      <a href="#/data" data-nav="data"><span class="ico" aria-hidden="true">⇩</span>Data</a>
+      <a href="#pipeline" data-nav="pipeline"><span class="ico" aria-hidden="true">▦</span>Pipeline</a>
+      <a href="#contacts" data-nav="contacts"><span class="ico" aria-hidden="true">☺</span>Contacts</a>
+      <a href="#followups" data-nav="followups"><span class="ico" aria-hidden="true">◷</span>Follow-ups <span class="badge" id="fuBadge"></span></a>
+      <a href="#forecast" data-nav="forecast"><span class="ico" aria-hidden="true">↗</span>Forecast</a>
+      <a href="#data" data-nav="data"><span class="ico" aria-hidden="true">⇩</span>Data</a>
     </nav>
   </div>
 </header>
@@ -235,6 +247,17 @@ dialog h2{font-size:1.15rem}
       <span class="grow"></span>
       <button type="button" class="btn" data-act="close-dlg">Cancel</button>
       <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="askDlg" aria-labelledby="askMsg">
+  <form method="dialog" id="askForm">
+    <p id="askMsg" style="margin:0;font-size:1rem"></p>
+    <div class="dlg-btns">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="askNo">Cancel</button>
+      <button type="button" class="btn primary" id="askOk">Delete</button>
     </div>
   </form>
 </dialog>
@@ -384,7 +407,7 @@ function viewPipeline(){
       var c=contact(d.contactId), late=d.closeDate && d.closeDate<todayISO() && OPEN.indexOf(d.stage)>-1;
       h+='<article class="card" tabindex="0" data-act="open-deal" data-id="'+d.id+'" data-deal="'+d.id+'"><span class="handle" aria-hidden="true" title="Drag">⋮⋮</span>'+
          '<div class="t">'+esc(d.title)+'</div>'+
-         '<div class="m">'+(c?'<a href="#/contact/'+c.id+'">'+esc(c.name)+'</a>':'<span>No contact</span>')+'<b>'+$m(d.value)+'</b></div>'+
+         '<div class="m">'+(c?'<a href="#contact-'+c.id+'">'+esc(c.name)+'</a>':'<span>No contact</span>')+'<b>'+$m(d.value)+'</b></div>'+
          (d.closeDate?'<div class="d'+(late?' late':'')+'">'+(late?'Overdue · ':'Close ')+esc(fmtDate(d.closeDate))+'</div>':'')+
          '</article>';
     });
@@ -403,7 +426,7 @@ function viewContacts(){
   cs.forEach(function(c){
     var open=db.deals.filter(function(d){return d.contactId===c.id && OPEN.indexOf(d.stage)>-1;}).reduce(function(n,d){return n+(+d.value||0);},0);
     var hay=(c.name+' '+c.company+' '+c.email).toLowerCase();
-    h+='<a class="row" href="#/contact/'+c.id+'" data-hay="'+esc(hay)+'"><span class="nm">'+esc(c.name)+'</span><span class="co">'+esc(c.company)+'</span><span class="val">'+(open?$m(open):'<span class="muted">—</span>')+'</span>'+
+    h+='<a class="row" href="#contact-'+c.id+'" data-hay="'+esc(hay)+'"><span class="nm">'+esc(c.name)+'</span><span class="co">'+esc(c.company)+'</span><span class="val">'+(open?$m(open):'<span class="muted">—</span>')+'</span>'+
        '<span class="ns">'+(c.nextStep?esc(c.nextStep)+' '+dueBadge(c.nextStepDue):'<span class="muted">No next step</span>')+'</span></a>';
   });
   h+='<div class="empty" id="noMatch" hidden>No contacts match that search.</div></div>';
@@ -412,9 +435,9 @@ function viewContacts(){
 
 function viewContact(id){
   var c=contact(id);
-  if (!c) return '<a class="crumb" href="#/contacts">← Contacts</a><div class="panel"><h1>Contact not found</h1><p class="muted">It may have been deleted.</p></div>';
+  if (!c) return '<a class="crumb" href="#contacts">← Contacts</a><div class="panel"><h1>Contact not found</h1><p class="muted">It may have been deleted.</p></div>';
   var ds=db.deals.filter(function(d){return d.contactId===c.id;});
-  var h='<a class="crumb" href="#/contacts">← Contacts</a><div class="toolbar"><div class="grow"><h1>'+esc(c.name)+'</h1><div class="facts">'+
+  var h='<a class="crumb" href="#contacts">← Contacts</a><div class="toolbar"><div class="grow"><h1>'+esc(c.name)+'</h1><div class="facts">'+
     (c.company?'<span>'+esc(c.company)+'</span>':'')+
     (c.email?'<a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>':'')+
     (c.phone?'<a href="tel:'+esc(c.phone.replace(/\s/g,''))+'">'+esc(c.phone)+'</a>':'')+
@@ -443,7 +466,7 @@ function viewContact(id){
 function viewFollowups(){
   var f=followups();
   var row=function(c){
-    return '<div class="fu"><span>'+dueBadge(c.nextStepDue)+'</span><span><a class="who" href="#/contact/'+c.id+'">'+esc(c.name)+'</a> <span class="muted small">'+esc(c.company)+'</span><br>'+esc(c.nextStep)+'</span>'+
+    return '<div class="fu"><span>'+dueBadge(c.nextStepDue)+'</span><span><a class="who" href="#contact-'+c.id+'">'+esc(c.name)+'</a> <span class="muted small">'+esc(c.company)+'</span><br>'+esc(c.nextStep)+'</span>'+
       '<span class="btns"><button class="btn small" data-act="snooze" data-id="'+c.id+'">+1 week</button><button class="btn small primary" data-act="done-step" data-id="'+c.id+'">Done</button></span></div>';
   };
   var h='<div class="toolbar"><h1>Follow-ups</h1><span class="sumline">Week of '+esc(fmtDate(f.week.mon))+' – '+esc(fmtDate(f.week.sun))+'</span></div>';
@@ -499,7 +522,11 @@ function viewData(){
 }
 
 /* ---------- Router ---------- */
-function current(){ var h=location.hash.replace(/^#\/?/,'').split('/'); return {view:h[0]||'pipeline', id:h[1]?decodeURIComponent(h[1]):null}; }
+function current(){
+  var h=location.hash.replace(/^#\/?/,'');
+  if (h.indexOf('contact-')===0) return {view:'contact', id:h.slice(8)};
+  return {view:h||'pipeline', id:null};
+}
 function render(){
   var r=current(), html, title;
   switch(r.view){
@@ -511,7 +538,7 @@ function render(){
     default:         html=viewPipeline(); title='Pipeline'; r.view='pipeline';
   }
   app.innerHTML=html;
-  app.dataset.route=location.hash||'#/pipeline';
+  app.dataset.route=location.hash||'#pipeline';
   document.title=title+' · Pipeline CRM';
   var navKey = r.view==='contact' ? 'contacts' : r.view;
   document.querySelectorAll('[data-nav]').forEach(function(a){ var on=a.dataset.nav===navKey; a.classList.toggle('on',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
@@ -520,6 +547,20 @@ function render(){
   var hint=document.getElementById('phoneHint'); if (hint && window.matchMedia('(min-width:761px)').matches) hint.hidden=true;
 }
 window.addEventListener('hashchange', function(){ render(); window.scrollTo(0,0); });
+
+/* ---------- Confirm (in-page; the published viewer blocks window.confirm) ---------- */
+var askDlg=document.getElementById('askDlg'), askResolve=null;
+function ask(msg, okLabel, danger){
+  document.getElementById('askMsg').textContent=msg;
+  var ok=document.getElementById('askOk'); ok.textContent=okLabel||'OK';
+  ok.className='btn '+(danger===false?'primary':'primary danger-fill');
+  if (askResolve) askResolve(false);
+  return new Promise(function(res){ askResolve=res; askDlg.showModal(); ok.focus(); });
+}
+function settleAsk(v){ var r=askResolve; askResolve=null; if (askDlg.open) askDlg.close(); if (r) r(v); }
+document.getElementById('askOk').addEventListener('click', function(){ settleAsk(true); });
+document.getElementById('askNo').addEventListener('click', function(){ settleAsk(false); });
+askDlg.addEventListener('cancel', function(){ settleAsk(false); });
 
 /* ---------- Dialogs ---------- */
 var dealDlg=document.getElementById('dealDlg'), dealForm=document.getElementById('dealForm');
@@ -574,15 +615,29 @@ contactForm.addEventListener('submit', function(e){
   if (!c){ c={id:uid(),notes:[],nextStep:'',nextStepDue:'',created:new Date().toISOString()}; db.contacts.push(c); }
   c.name=name; c.company=f.company.value.trim(); c.email=email; c.phone=f.phone.value.trim();
   save(); contactDlg.close();
-  if (isNew) location.hash='#/contact/'+c.id; else render();
+  if (isNew) location.hash='#contact-'+c.id; else render();
   toast(isNew?'Contact added':'Contact saved');
 });
 
 /* ---------- Actions ---------- */
-function download(name, text, type){
+var saver=null, inViewer=!!(window.claude && typeof window.claude.use==='function');
+if (inViewer) window.claude.use('downloads').then(function(x){ saver=x; }).catch(function(){});
+function download(name, text, type, okMsg){
+  if (inViewer){
+    if (!saver){ toast('Saving files isn’t available here. Try again in a moment, or open the page in a browser.'); return; }
+    saver.save({filename:name, data:text}).then(function(){ toast(okMsg||('Saved '+name)); }).catch(function(e){
+      var c=e&&e.code;
+      if (c==='declined') return;
+      if (c==='rate_limited') toast('A save is already waiting for you to confirm.');
+      else if (c==='host_unavailable') toast('This app can’t save files. Open the page in a browser to export.');
+      else toast('Couldn’t save the file.');
+    });
+    return;
+  }
   var blob=new Blob([text],{type:type}), url=URL.createObjectURL(blob), a=document.createElement('a');
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+  if (okMsg) toast(okMsg);
 }
 function csvCell(v, isText){
   var s=v==null?'':String(v);
@@ -597,8 +652,7 @@ function exportDeals(){
     var c=contact(d.contactId), s=stage(d.stage), v=+d.value||0, open=OPEN.indexOf(d.stage)>-1;
     rows.push([T(d.title),T(c?c.name:''),T(c?c.company:''),T(s.name),N(v),N(Math.round(s.p*100)+'%'),N(open?Math.round(v*s.p*100)/100:(d.stage==='won'?v:0)),N(d.closeDate||''),N((d.updated||'').slice(0,10))]);
   });
-  download('crm-deals-'+todayISO()+'.csv', csv(rows), 'text/csv;charset=utf-8');
-  toast('Exported '+db.deals.length+' deals');
+  download('crm-deals-'+todayISO()+'.csv', csv(rows), 'text/csv;charset=utf-8', 'Exported '+db.deals.length+' deals');
 }
 function exportContacts(){
   var rows=[['Name','Company','Email','Phone','Next step','Next step due','Open deal value (AUD)','Notes','Latest note'].map(T)];
@@ -607,8 +661,7 @@ function exportContacts(){
     var ns=(c.notes||[]).slice().sort(function(a,b){return a.at<b.at?1:-1;});
     rows.push([T(c.name),T(c.company),T(c.email),T(c.phone),T(c.nextStep),N(c.nextStepDue||''),N(open),N(ns.length),T(ns[0]?ns[0].text:'')]);
   });
-  download('crm-contacts-'+todayISO()+'.csv', csv(rows), 'text/csv;charset=utf-8');
-  toast('Exported '+db.contacts.length+' contacts');
+  download('crm-contacts-'+todayISO()+'.csv', csv(rows), 'text/csv;charset=utf-8', 'Exported '+db.contacts.length+' contacts');
 }
 function completeStep(id){
   var c=contact(id); if (!c||!c.nextStep) return;
@@ -631,20 +684,22 @@ document.addEventListener('click', function(e){
     case 'close-dlg': el.closest('dialog').close(); break;
     case 'delete-deal':
       var d=deal(dealForm.id.value);
-      if (d && confirm('Delete the deal “'+d.title+'”? This can’t be undone.')){
-        db.deals.splice(db.deals.indexOf(d),1); save(); dealDlg.close(); render(); toast('Deal deleted');
-      }
+      if (d) ask('Delete the deal “'+d.title+'”? This can’t be undone.','Delete deal').then(function(yes){
+        if (!yes) return; db.deals.splice(db.deals.indexOf(d),1); save(); dealDlg.close(); render(); toast('Deal deleted');
+      });
       break;
     case 'delete-contact':
       var c=contact(id), n=db.deals.filter(function(x){return x.contactId===id;}).length;
-      if (c && confirm('Delete '+c.name+'?'+(n?' Their '+n+' deal'+(n>1?'s':'')+' will be kept with no contact.':'')+' This can’t be undone.')){
+      if (c) ask('Delete '+c.name+'?'+(n?' Their '+n+' deal'+(n>1?'s':'')+' will be kept with no contact.':'')+' This can’t be undone.','Delete contact').then(function(yes){
+        if (!yes) return;
         db.deals.forEach(function(x){ if (x.contactId===id) x.contactId=null; });
-        db.contacts.splice(db.contacts.indexOf(c),1); save(); location.hash='#/contacts'; toast('Contact deleted');
-      }
+        db.contacts.splice(db.contacts.indexOf(c),1); save(); location.hash='#contacts'; toast('Contact deleted');
+      });
       break;
     case 'delete-note':
       var cc=contact(id);
-      if (cc && confirm('Delete this note?')){ cc.notes=cc.notes.filter(function(x){return x.id!==el.dataset.note;}); save(); render(); }
+      var noteId=el.dataset.note;
+      if (cc) ask('Delete this note?','Delete note').then(function(yes){ if (!yes) return; cc.notes=cc.notes.filter(function(x){return x.id!==noteId;}); save(); render(); toast('Note deleted'); });
       break;
     case 'done-step': completeStep(id); break;
     case 'snooze':
@@ -652,12 +707,12 @@ document.addEventListener('click', function(e){
       break;
     case 'export-deals': exportDeals(); break;
     case 'export-contacts': exportContacts(); break;
-    case 'backup': download('crm-backup-'+todayISO()+'.json', JSON.stringify(db,null,2), 'application/json'); toast('Backup downloaded'); break;
+    case 'backup': download('crm-backup-'+todayISO()+'.json', JSON.stringify(db,null,2), 'application/json', 'Backup saved'); break;
     case 'reset-sample':
-      if (confirm('Replace everything with the sample data?')){ db=seed(); save(); render(); toast('Sample data loaded'); }
+      ask('Replace everything with the sample data?','Replace',false).then(function(yes){ if (!yes) return; db=seed(); save(); render(); toast('Sample data loaded'); });
       break;
     case 'wipe':
-      if (confirm('Delete every contact and deal in this browser? Download a backup first if you might want them.')){ db=blank(); save(); render(); toast('Everything deleted'); }
+      ask('Delete every contact and deal in this browser? Download a backup first if you might want them.','Delete everything').then(function(yes){ if (!yes) return; db=blank(); save(); render(); toast('Everything deleted'); });
       break;
   }
 });
@@ -696,8 +751,9 @@ document.addEventListener('change', function(e){
     try {
       var x=JSON.parse(rd.result);
       if (!x || !Array.isArray(x.contacts) || !Array.isArray(x.deals)) throw new Error('shape');
-      if (!confirm('Replace the current data with this backup ('+x.contacts.length+' contacts, '+x.deals.length+' deals)?')) return;
-      db=x; save(); render(); toast('Backup restored');
+      ask('Replace the current data with this backup ('+x.contacts.length+' contacts, '+x.deals.length+' deals)?','Restore',false).then(function(yes){
+        if (!yes) return; db=x; save(); render(); toast('Backup restored');
+      });
     } catch(err){ toast('That file isn’t a CRM backup.'); }
     e.target.value='';
   };
@@ -751,5 +807,3 @@ load();
 render();
 })();
 </script>
-</body>
-</html>
