@@ -19,7 +19,7 @@ const pages = [['1-pipeline', 'pipeline'], ['2-contacts', 'contacts'], ['3-conta
       if (tag) await tag.evaluate(t => t.remove());
     }
     await p.goto(URL + '#pipeline'); await p.waitForSelector('.card');
-    await p.locator('.card .t', { hasText: 'Website rebuild' }).click(); await p.waitForSelector('#dealDlg[open]');
+    await p.locator('#pageActions [data-act=new-deal]').click(); await p.waitForSelector('#dealDlg[open]');
     await p.screenshot({ path: path.join(OUT, `7-deal-dialog-${w}.png`) });
     await c.close();
   }

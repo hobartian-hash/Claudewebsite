@@ -48,7 +48,7 @@
   /* Layout */
   --sidebar-w:232px; --sidebar-w-min:60px; --drawer-w:280px; --topbar-h:56px; --content-max:1320px;
   --control-h:32px; --control-h-sm:28px; --icon:16px; --icon-sm:14px;
-  --row-h:44px; --head-h:36px; --avatar:24px; --avatar-lg:40px;
+  --row-h:44px; --head-h:36px; --avatar:24px; --avatar-lg:40px; --sheet-w:480px; --prop-w:132px;
   --gut-l:max(var(--sp-6), env(safe-area-inset-left, 0px));
   --gut-r:max(var(--sp-6), env(safe-area-inset-right, 0px));
   font-family:var(--font);
@@ -201,6 +201,91 @@ label{display:block;margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-sm);font
 .dt .none{color:var(--text-2)}
 .dt tr[hidden]{display:none}
 
+/* Icon-only buttons keep their label for screen readers */
+.btn.icon .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.btn.danger-ghost:hover{background:var(--danger-tint);color:var(--danger)}
+.btn.danger-ghost:hover .ic{color:var(--danger)}
+.linkish{padding:0;border:0;background:none;color:var(--accent-text);font:inherit;cursor:pointer;text-align:left}
+.linkish:hover{text-decoration:underline;text-underline-offset:2px}
+
+/* Inline-editable field: reads as text, edits in place */
+.field{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-width:0;min-height:var(--control-h);padding-inline:var(--sp-2);margin-inline:calc(-1 * var(--sp-2));
+  border:1px solid transparent;border-radius:var(--r-btn);background:none;color:var(--text);font-size:var(--fs-md);text-align:left;cursor:text;
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.field:hover{background:var(--surface-2)}
+.field .fv{display:flex;align-items:center;gap:var(--sp-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field .edit-ic{margin-left:auto;color:var(--text-3);opacity:0;transition:opacity var(--dur) var(--ease)}
+.field:hover .edit-ic,.field:focus-visible .edit-ic{opacity:1}
+.field.is-empty .fv{color:var(--text-2)}
+.field.f-title{font-size:var(--fs-lg);font-weight:var(--fw-semibold);min-height:36px}
+.field.f-title .fv{white-space:normal}
+.field.f-value{width:auto;font-size:var(--fs-xl);font-weight:var(--fw-semibold);letter-spacing:-.01em;min-height:40px;font-variant-numeric:tabular-nums}
+.field-edit{display:flex;flex-direction:column;gap:var(--sp-1);width:100%;min-width:0}
+.field-input.f-title{height:36px;font-size:var(--fs-lg);font-weight:var(--fw-semibold)}
+.field-input.f-value{height:40px;max-width:200px;font-size:var(--fs-xl);font-weight:var(--fw-semibold)}
+.field-err{color:var(--danger);font-size:var(--fs-xs)}
+.field-err:empty{display:none}
+
+/* Segmented control (stage picker) */
+.seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-card);background:var(--surface-2)}
+.seg button{flex:1;min-width:0;height:var(--control-h-sm);padding-inline:var(--sp-1);border:0;border-radius:var(--r-btn);background:none;color:var(--text-2);
+  font-size:var(--fs-sm);font-weight:var(--fw-medium);transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--surface);box-shadow:var(--shadow-sm),0 0 0 1px var(--border)}
+.seg button.on.t-lead{color:var(--lead-fg)} .seg button.on.t-active{color:var(--active-fg)}
+.seg button.on.t-won{color:var(--won-fg)} .seg button.on.t-lost{color:var(--lost-fg)}
+
+/* Side panel (slide-over): keeps the page in place behind it */
+.sheet{position:fixed;z-index:70;top:calc(env(safe-area-inset-top, 0px) + var(--sp-2));right:max(var(--sp-2), env(safe-area-inset-right, 0px));bottom:var(--sp-2);
+  width:min(var(--sheet-w), calc(100vw - 2 * var(--sp-2)));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r-float);box-shadow:var(--shadow-overlay);transition:transform var(--dur-slow) var(--ease),opacity var(--dur-slow) var(--ease)}
+.sheet[hidden]{display:none}
+.sheet.entering,.sheet.leaving{opacity:0;transform:translateX(16px)}
+.sheet:focus{outline:none}
+.sheet-bar{display:flex;flex:none;align-items:center;gap:var(--sp-1);height:48px;padding-inline:var(--sp-4) var(--sp-2);border-bottom:1px solid var(--border)}
+.sheet-kind{color:var(--text-2);font-size:var(--fs-sm);font-weight:var(--fw-medium)}
+.sheet-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:var(--sp-5) var(--sp-6) var(--sp-8)}
+
+/* Record layout inside the panel */
+.rec-head{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-1)}
+.rec-head.person{flex-direction:row;align-items:center;gap:var(--sp-3)}
+.rec-id{display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0}
+.rec-id .linkish{font-size:var(--fs-sm)}
+.rec-name{font-size:var(--fs-lg);font-weight:var(--fw-semibold)}
+.rec-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--sp-3);margin-top:var(--sp-1)}
+.rec-sub{color:var(--text-2);font-size:var(--fs-sm)}
+.rec-head + .seg{margin-top:var(--sp-4)}
+.props{display:grid;grid-template-columns:var(--prop-w) minmax(0,1fr);column-gap:var(--sp-3);row-gap:2px;margin:var(--sp-5) 0 0}
+.props dt{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--control-h);color:var(--text-2);font-size:var(--fs-sm)}
+.props dt .ic{color:var(--text-3)}
+.props dd{display:flex;align-items:center;gap:var(--sp-1);min-width:0;margin:0}
+.props .ro{padding-inline:var(--sp-2);margin-inline:calc(-1 * var(--sp-2))}
+.late{color:var(--lost-fg)}
+.sec{margin-top:var(--sp-6);padding-top:var(--sp-5);border-top:1px solid var(--border)}
+.sec h3{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--control-h-sm);margin-bottom:var(--sp-2);font-size:var(--fs-sm)}
+.sec h3 > .btn,.sec h3 > .linkish{margin-left:auto;font-size:var(--fs-sm)}
+.sec h3 .count{color:var(--text-2);font-weight:var(--fw-medium);font-variant-numeric:tabular-nums}
+.next{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);padding:var(--sp-3);border-radius:var(--r-card);background:var(--surface-2)}
+.next-t{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2);flex:1;min-width:0}
+.next-b{display:flex;gap:var(--sp-1)}
+.mini-list{display:flex;flex-direction:column}
+.mini{display:flex;align-items:center;gap:var(--sp-3);width:calc(100% + 2 * var(--sp-2));margin-inline:calc(-1 * var(--sp-2));min-height:var(--control-h);padding:var(--sp-2);
+  border:0;border-radius:var(--r-btn);background:none;color:var(--text);font-size:var(--fs-sm);text-align:left;transition:background var(--dur) var(--ease)}
+.mini:hover{background:var(--surface-2)}
+.mini-t{display:flex;flex-direction:column;flex:1;min-width:0;font-weight:var(--fw-medium)}
+.mini-t > span,.mini-t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-t small{color:var(--text-2);font-size:var(--fs-xs);font-weight:var(--fw-regular)}
+.mini b{font-weight:var(--fw-medium);font-variant-numeric:tabular-nums}
+.note-form textarea{min-height:64px}
+.note-form .actions,.next-form .actions{margin-top:var(--sp-2)}
+.notes{margin-top:var(--sp-2)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-2);margin-top:var(--sp-5)}
+.stats div{display:flex;flex-direction:column;padding:var(--sp-3);border-radius:var(--r-card);background:var(--surface-2)}
+.stats span{color:var(--text-2);font-size:var(--fs-xs)}
+.stats b{font-size:var(--fs-lg);font-weight:var(--fw-semibold);font-variant-numeric:tabular-nums}
+.co-mark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--avatar-lg);height:var(--avatar-lg);border-radius:var(--r-card);
+  background:var(--surface-3);color:var(--text-2);font-weight:var(--fw-semibold)}
+
 /* Surfaces */
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:var(--sp-5)}
 .panel h2{margin-bottom:var(--sp-3)}
@@ -337,8 +422,7 @@ a.row:hover{background:var(--surface-2);text-decoration:none}
 /* Contact */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);align-items:start}
 .grid2>*{min-width:0}
-.crumb{display:inline-flex;align-items:center;gap:var(--sp-1);margin-bottom:var(--sp-4);color:var(--text-2);font-size:var(--fs-sm)}
-.facts{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-5);color:var(--text-2)}
+
 .inline{display:grid;grid-template-columns:1fr 170px;gap:var(--sp-3)}
 .inline label{margin-top:0}
 .actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-4)}
@@ -348,9 +432,7 @@ a.row:hover{background:var(--surface-2);text-decoration:none}
 .note .txt{margin-top:var(--sp-1);white-space:pre-wrap;overflow-wrap:anywhere}
 .linkbtn{padding:var(--sp-1);border:0;border-radius:var(--r-btn);background:none;color:var(--text-2);font-size:var(--fs-xs)}
 .linkbtn:hover{color:var(--danger);background:var(--danger-tint)}
-.deal-row{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);padding-block:var(--sp-2);border-top:1px solid var(--border);cursor:pointer}
-.deal-row:first-child{border-top:0}
-.deal-row b{font-weight:var(--fw-medium);font-variant-numeric:tabular-nums}
+
 /* Follow-ups */
 .section{margin-bottom:var(--sp-8)}
 .section h2{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3)}
@@ -401,6 +483,12 @@ tfoot td{font-weight:var(--fw-semibold);border-top:1px solid var(--border-strong
   .col{min-height:0}
   .card{padding-left:var(--sp-10)}
   .card .handle{width:var(--sp-10)}
+  .sheet{inset:0;width:100%;border:0;border-radius:0;padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px)}
+  .sheet.entering,.sheet.leaving{transform:translateY(12px)}
+  html.sheet-open body{overflow:hidden}
+  .sheet-bar{height:var(--topbar-h);padding-left:max(var(--sp-2), env(safe-area-inset-left, 0px))}
+  .sheet-body{padding-left:var(--gut-l);padding-right:var(--gut-r)}
+  .props{--prop-w:112px}
   .dt thead{display:none}
   .dt,.dt tbody{display:block}
   .dt tbody tr{display:grid;grid-template-columns:1fr auto;column-gap:var(--sp-3);row-gap:var(--sp-1);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--border)}
@@ -453,6 +541,17 @@ tfoot td{font-weight:var(--fw-semibold);border-top:1px solid var(--border-strong
   </header>
   <main id="app" class="page"></main>
 </div>
+<aside class="sheet" id="sheet" role="dialog" aria-labelledby="sheetTitle" tabindex="-1" hidden>
+  <div class="sheet-bar">
+    <button type="button" class="btn ghost icon small" id="sheetBack" data-act="panel-back" aria-label="Back" title="Back" hidden><span data-icon="chevron-left"></span></button>
+    <span class="sheet-kind" id="sheetKind"></span>
+    <h2 class="sr-only" id="sheetTitle"></h2>
+    <span class="grow"></span>
+    <span id="sheetDel"></span>
+    <button type="button" class="btn ghost icon small" id="sheetClose" data-act="panel-close" aria-label="Close panel" title="Close (Esc)"><span data-icon="x"></span></button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
 <dialog id="dealDlg">
@@ -586,6 +685,14 @@ var ICONS={
   'arrow-left':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   'grip':'<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
   'pencil':'<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  'calendar':'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  'user':'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  'building':'<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  'clock':'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  'mail':'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  'phone':'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  'arrow-up-right':'<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+  'chevron-left':'<path d="m15 18-6-6 6-6"/>',
   'inbox':'<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'
 };
 function ic(name, cls){ return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(ICONS[name]||'')+'</svg>'; }
@@ -728,14 +835,14 @@ function viewPipeline(){
       var c=contact(d.contactId), late=d.closeDate && d.closeDate<todayISO() && OPEN.indexOf(d.stage)>-1;
       h+='<article class="card" tabindex="0" data-act="open-deal" data-id="'+d.id+'" data-deal="'+d.id+'"><span class="handle" aria-hidden="true" title="Drag">'+ic('grip','sm')+'</span>'+
          '<div class="t">'+esc(d.title)+'</div>'+
-         '<div class="m">'+(c?'<a href="#contact-'+c.id+'">'+esc(c.name)+'</a>':'<span>No contact</span>')+'<b>'+$m(d.value)+'</b></div>'+
+         '<div class="m">'+(c?'<a href="#contact-'+c.id+'" data-act="open-contact" data-id="'+c.id+'">'+esc(c.name)+'</a>':'<span>No contact</span>')+'<b>'+$m(d.value)+'</b></div>'+
          (d.closeDate?'<div class="d'+(late?' late':'')+'">'+(late?'Overdue · ':'Close ')+esc(fmtDate(d.closeDate))+'</div>':'')+
          '</article>';
     });
     h+='</div></section>';
   });
   var touch=window.matchMedia('(pointer:coarse)').matches;
-  h+='</div><p class="board-hint" id="boardHint">'+(touch?'Drag a card by its handle, or tap it to change the stage.':'Drag a card to another column to change its stage. Click a card to edit it.')+'</p>';
+  h+='</div><p class="board-hint" id="boardHint">'+(touch?'Drag a card by its handle, or tap it to see its details.':'Drag a card to another column to change its stage. Click a card to see its details.')+'</p>';
   return {title:'Pipeline', meta:meta, actions:actions, body:h};
 }
 
@@ -751,8 +858,8 @@ function viewContacts(){
     var val=open.reduce(function(n,d){return n+(+d.value||0);},0);
     var last=(c.notes||[]).reduce(function(m,n){return n.at>m?n.at:m;},'');
     var hay=(c.name+' '+c.company+' '+c.email).toLowerCase();
-    h+='<tr data-href="#contact-'+c.id+'" data-hay="'+esc(hay)+'">'+
-       '<td class="c-name"><span class="who">'+avatar(c.name)+'<a class="nm" href="#contact-'+c.id+'">'+esc(c.name)+'</a></span></td>'+
+    h+='<tr data-open="contact" data-id="'+c.id+'" data-hay="'+esc(hay)+'">'+
+       '<td class="c-name"><span class="who">'+avatar(c.name)+'<a class="nm" href="#contact-'+c.id+'" data-act="open-contact" data-id="'+c.id+'">'+esc(c.name)+'</a></span></td>'+
        '<td class="c-co sub">'+esc(c.company||'')+'</td>'+
        '<td class="c-val n">'+(val?$m(val):'')+'</td>'+
        '<td class="c-step">'+(c.nextStep?'<span class="step"><span>'+esc(c.nextStep)+'</span>'+dueBadge(c.nextStepDue)+'</span>':'')+'</td>'+
@@ -763,40 +870,109 @@ function viewContacts(){
   return {title:'Contacts', meta:cs.length+' people', actions:actions, body:h};
 }
 
-function viewContact(id){
-  var c=contact(id);
-  if (!c) return {title:'Contact not found', meta:'', actions:'', body:'<a class="crumb" href="#contacts">'+ic('arrow-left','sm')+'Contacts</a><div class="panel empty">'+ic('users')+'<p>This contact doesn’t exist. It may have been deleted.</p></div>'};
-  var ds=db.deals.filter(function(d){return d.contactId===c.id;});
-  var h='<a class="crumb" href="#contacts">'+ic('arrow-left','sm')+'Contacts</a><div class="toolbar"><div class="grow"><div class="facts">'+
-    (c.company?'<span>'+esc(c.company)+'</span>':'')+
-    (c.email?'<a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>':'')+
-    (c.phone?'<a href="tel:'+esc(c.phone.replace(/\s/g,''))+'">'+esc(c.phone)+'</a>':'')+
-    '</div></div>'+btn('Edit','edit-contact',{id:c.id,icon:'pencil'})+btn('Delete','delete-contact',{id:c.id,kind:'danger',icon:'trash'})+'</div>';
-  h+='<div class="grid2"><div>';
-  h+='<form class="panel next" id="nextForm" data-id="'+c.id+'"><h2>Next step '+dueBadge(c.nextStep?c.nextStepDue:'')+'</h2>'+
-     '<div class="inline"><div><label for="ns-text">What</label><input id="ns-text" name="nextStep" value="'+esc(c.nextStep)+'" placeholder="e.g. Send proposal"></div>'+
-     '<div><label for="ns-due">Due</label><input id="ns-due" name="nextStepDue" type="date" value="'+esc(c.nextStepDue)+'"></div></div>'+
-     '<div class="err" id="nextErr"></div><div class="actions"><button class="btn primary" type="submit">Save next step</button>'+
-     (c.nextStep?'<button class="btn" type="button" data-act="done-step" data-id="'+c.id+'">Mark done</button>':'')+'</div></form>';
-  h+='<div class="panel" style="margin-top:var(--sp-4)"><div class="toolbar"><h2 style="margin:0" class="grow">Deals</h2>'+btn('Deal','new-deal',{contact:c.id,kind:'ghost',icon:'plus',cls:'small'})+'</div>';
-  if (!ds.length) h+='<p class="muted small" style="margin:0">No deals yet.</p>';
-  ds.forEach(function(d){
-    h+='<div class="deal-row" data-act="open-deal" data-id="'+d.id+'"><span>'+esc(d.title)+' <span class="pill '+(d.stage==='won'||d.stage==='lost'?d.stage:'')+'">'+stage(d.stage).name+'</span></span><b>'+$m(d.value)+'</b></div>';
-  });
-  h+='</div></div><div class="panel"><h2>Notes</h2><form id="noteForm" data-id="'+c.id+'"><label for="note-text" class="eyebrow">Add a note</label><textarea id="note-text" name="text" placeholder="What happened?"></textarea>'+
-     '<div class="actions" style="margin-top:.5rem"><button class="btn primary" type="submit">Add note</button></div></form><div id="notes" style="margin-top:.75rem">';
-  var ns=(c.notes||[]).slice().sort(function(a,b){return a.at<b.at?1:-1;});
-  if (!ns.length) h+='<p class="muted small">No notes yet.</p>';
-  ns.forEach(function(n){
-    h+='<div class="note"><div class="when"><span>'+esc(fmtWhen(n.at))+'</span><button class="linkbtn" data-act="delete-note" data-id="'+c.id+'" data-note="'+n.id+'">Delete</button></div><div class="txt">'+esc(n.text)+'</div></div>';
-  });
-  return {title:c.name, meta:esc(c.company||''), actions:'', body:h+'</div></div></div>'};
+/* ---------- Record panels: deal, contact, company ---------- */
+var FIELD_LABELS={'deal.title':'deal name','deal.value':'value','deal.closeDate':'expected close','deal.contactId':'contact',
+  'contact.name':'name','contact.email':'email','contact.phone':'phone','contact.company':'company'};
+function stageTone(id){ return id==='lead'?'lead':(id==='won'||id==='lost')?id:'active'; }
+function stagePill(id){ return '<span class="pill s-'+stageTone(id)+'">'+stage(id).name+'</span>'; }
+function relDays(s){
+  var n=Math.round((parse(s)-today())/864e5);
+  if (n===0) return 'due today'; if (n===1) return 'tomorrow';
+  if (n>1) return 'in '+n+' days';
+  return (-n)+' day'+(n===-1?'':'s')+' overdue';
+}
+function field(kind, id, key, display, o){
+  o=o||{};
+  return '<button type="button" class="field'+(o.cls?' '+o.cls:'')+(display?'':' is-empty')+'" data-edit="'+kind+'.'+key+'" data-id="'+esc(id)+'" data-type="'+(o.type||'text')+'" aria-label="Edit '+esc(FIELD_LABELS[kind+'.'+key]||key)+'">'+
+    '<span class="fv">'+(display||esc(o.placeholder||'Add'))+'</span>'+ic('pencil','sm edit-ic')+'</button>';
+}
+function prop(label, icon, html){ return '<dt>'+ic(icon,'sm')+esc(label)+'</dt><dd>'+html+'</dd>'; }
+function notesOf(c){ return (c.notes||[]).slice().sort(function(a,b){return a.at<b.at?1:-1;}); }
+function noteForm(c, main){
+  return '<form class="note-form"'+(main?' id="noteForm"':'')+' data-id="'+c.id+'"><textarea name="text"'+(main?' id="note-text"':'')+' rows="2" placeholder="Add a note…" aria-label="Add a note about '+esc(c.name)+'"></textarea>'+
+    '<div class="actions"><button class="btn small" type="submit">Add note</button></div></form>';
+}
+function notesList(c, ns){
+  if (!ns.length) return '<p class="muted small notes">No notes yet.</p>';
+  return '<div class="notes">'+ns.map(function(n){
+    return '<div class="note"><div class="when"><span>'+esc(fmtWhen(n.at))+'</span><button type="button" class="linkbtn" data-act="delete-note" data-id="'+c.id+'" data-note="'+n.id+'">Delete</button></div><div class="txt">'+esc(n.text)+'</div></div>';
+  }).join('')+'</div>';
+}
+function dealRow(d){ return '<button type="button" class="mini deal-row" data-act="open-deal" data-id="'+d.id+'"><span class="mini-t"><span>'+esc(d.title)+'</span></span>'+stagePill(d.stage)+'<b>'+$m(d.value)+'</b></button>'; }
+function personRow(c){ return '<button type="button" class="mini" data-act="open-contact" data-id="'+c.id+'">'+avatar(c.name)+'<span class="mini-t"><span>'+esc(c.name)+'</span>'+(c.nextStep?'<small>'+esc(c.nextStep)+'</small>':'')+'</span></button>'; }
+function openValue(ds){ return ds.filter(function(d){return OPEN.indexOf(d.stage)>-1;}).reduce(function(n,d){return n+(+d.value||0);},0); }
+
+/* Deal: read first — stage, value and odds up top, then the facts, the
+   contact's next step and their latest notes. Every field edits in place. */
+function panelDeal(d){
+  var c=contact(d.contactId), s=stage(d.stage), open=OPEN.indexOf(d.stage)>-1, v=+d.value||0;
+  var late=open && d.closeDate && d.closeDate<todayISO();
+  var h='<div class="rec-head">'+stagePill(d.stage)+
+    field('deal',d.id,'title',esc(d.title),{cls:'f-title'})+
+    '<div class="rec-value">'+field('deal',d.id,'value',$m(v),{cls:'f-value',type:'number'})+
+    '<span class="rec-sub" id="dealOdds">'+(open?Math.round(s.p*100)+'% chance · '+$m(v*s.p)+' weighted':d.stage==='won'?'Won':'Lost')+'</span></div></div>';
+  h+='<div class="seg" role="group" aria-label="Stage">'+STAGES.map(function(x){
+    var on=x.id===d.stage;
+    return '<button type="button" class="t-'+stageTone(x.id)+(on?' on':'')+'" data-act="set-stage" data-id="'+d.id+'" data-stage="'+x.id+'" aria-pressed="'+on+'">'+x.name+'</button>';
+  }).join('')+'</div>';
+  h+='<dl class="props">'+
+    prop('Close date','calendar', field('deal',d.id,'closeDate', d.closeDate?esc(fmtDate(d.closeDate))+(open?' <span class="'+(late?'late':'muted')+'">· '+esc(relDays(d.closeDate))+'</span>':''):'',{type:'date',placeholder:'Set a date'}))+
+    prop('Contact','user', field('deal',d.id,'contactId', c?avatar(c.name)+'<span>'+esc(c.name)+'</span>':'',{type:'contact',placeholder:'Choose a contact'})+
+      (c?'<button type="button" class="btn ghost icon small" data-act="open-contact" data-id="'+c.id+'" aria-label="Open '+esc(c.name)+'" title="Open contact">'+ic('arrow-up-right','sm')+'</button>':''))+
+    (c&&c.company?prop('Company','building','<button type="button" class="linkish" data-act="open-company" data-id="'+esc(c.company)+'">'+esc(c.company)+'</button>'):'')+
+    prop('Created','clock','<span class="ro">'+esc(ago(d.created)||'—')+'</span>')+
+    prop('Last updated','clock','<span class="ro">'+esc(ago(d.updated)||'—')+'</span>')+
+  '</dl>';
+  if (c){
+    h+='<section class="sec"><h3>Next step</h3>'+(c.nextStep
+      ? '<div class="next"><div class="next-t"><span>'+esc(c.nextStep)+'</span>'+dueBadge(c.nextStepDue)+'</div><div class="next-b">'+btn('+1 week','snooze',{id:c.id,kind:'ghost',cls:'small'})+btn('Done','done-step',{id:c.id,icon:'check',cls:'small'})+'</div></div>'
+      : '<div class="next"><span class="next-t muted">No next step with '+esc(c.name)+'.</span>'+btn('Set one','open-contact',{id:c.id,kind:'ghost',cls:'small'})+'</div>')+'</section>';
+    var ns=notesOf(c);
+    h+='<section class="sec"><h3>Recent notes'+(ns.length>3?'<button type="button" class="linkish" data-act="open-contact" data-id="'+c.id+'">All '+ns.length+' notes</button>':'')+'</h3>'+noteForm(c,false)+notesList(c,ns.slice(0,3))+'</section>';
+  }
+  return {kind:'Deal', title:d.title, body:h, del:btn('Delete deal','delete-deal',{id:d.id,kind:'ghost',icon:'trash',cls:'icon small danger-ghost',title:'Delete deal'})};
+}
+
+function panelContact(c){
+  var ds=db.deals.filter(function(d){return d.contactId===c.id;}), ov=openValue(ds);
+  var h='<div class="rec-head person">'+avatar(c.name,'lg')+'<div class="rec-id">'+field('contact',c.id,'name',esc(c.name),{cls:'f-title'})+
+    (c.company?'<button type="button" class="linkish" data-act="open-company" data-id="'+esc(c.company)+'">'+esc(c.company)+'</button>':'')+'</div></div>';
+  h+='<dl class="props">'+
+    prop('Email','mail',field('contact',c.id,'email',esc(c.email),{type:'email',placeholder:'Add email'})+
+      (c.email?'<a class="btn ghost icon small" href="mailto:'+esc(c.email)+'" title="Send an email" aria-label="Email '+esc(c.name)+'">'+ic('mail','sm')+'</a>':''))+
+    prop('Phone','phone',field('contact',c.id,'phone',esc(c.phone),{type:'tel',placeholder:'Add phone'})+
+      (c.phone?'<a class="btn ghost icon small" href="tel:'+esc(c.phone.replace(/\s/g,''))+'" title="Call" aria-label="Call '+esc(c.name)+'">'+ic('phone','sm')+'</a>':''))+
+    prop('Company','building',field('contact',c.id,'company',esc(c.company),{placeholder:'Add company'}))+
+    prop('Open deals','kanban','<span class="ro">'+(ov?$m(ov):'None')+'</span>')+
+  '</dl>';
+  h+='<section class="sec"><h3>Next step '+dueBadge(c.nextStep?c.nextStepDue:'')+'</h3><form id="nextForm" class="next-form" data-id="'+c.id+'">'+
+     '<div class="inline"><input id="ns-text" name="nextStep" value="'+esc(c.nextStep)+'" placeholder="What’s the next step?" aria-label="Next step"><input id="ns-due" name="nextStepDue" type="date" value="'+esc(c.nextStepDue)+'" aria-label="Due date"></div>'+
+     '<div class="err" id="nextErr"></div><div class="actions"><button class="btn small" type="submit">Save next step</button>'+
+     (c.nextStep?btn('Mark done','done-step',{id:c.id,icon:'check',kind:'ghost',cls:'small'}):'')+'</div></form></section>';
+  h+='<section class="sec"><h3>Deals <span class="count">'+ds.length+'</span>'+btn('New deal','new-deal',{contact:c.id,kind:'ghost',icon:'plus',cls:'small'})+'</h3>'+
+     (ds.length?'<div class="mini-list">'+ds.map(dealRow).join('')+'</div>':'<p class="muted small">No deals yet.</p>')+'</section>';
+  h+='<section class="sec"><h3>Notes</h3>'+noteForm(c,true)+notesList(c,notesOf(c))+'</section>';
+  return {kind:'Contact', title:c.name, body:h, del:btn('Delete contact','delete-contact',{id:c.id,kind:'ghost',icon:'trash',cls:'icon small danger-ghost',title:'Delete contact'})};
+}
+
+/* Company: derived from the company name on contacts — no new data. */
+function panelCompany(name){
+  var people=db.contacts.filter(function(c){return (c.company||'')===name;}).sort(function(a,b){return a.name.localeCompare(b.name);});
+  if (!name || !people.length) return null;
+  var ids=people.map(function(c){return c.id;}), ds=db.deals.filter(function(d){return ids.indexOf(d.contactId)>-1;});
+  var won=ds.filter(function(d){return d.stage==='won';}).reduce(function(n,d){return n+(+d.value||0);},0);
+  var h='<div class="rec-head person"><span class="co-mark" aria-hidden="true">'+esc(initials(name))+'</span><div class="rec-id"><span class="rec-name">'+esc(name)+'</span>'+
+    '<span class="muted small">'+people.length+' '+(people.length===1?'person':'people')+'</span></div></div>';
+  h+='<div class="stats"><div><span>Open pipeline</span><b>'+$m(openValue(ds))+'</b></div><div><span>Won</span><b>'+$m(won)+'</b></div><div><span>Deals</span><b>'+ds.length+'</b></div></div>';
+  h+='<section class="sec"><h3>People</h3><div class="mini-list">'+people.map(personRow).join('')+'</div></section>';
+  h+='<section class="sec"><h3>Deals</h3>'+(ds.length?'<div class="mini-list">'+ds.map(dealRow).join('')+'</div>':'<p class="muted small">No deals yet.</p>')+'</section>';
+  return {kind:'Company', title:name, body:h, del:''};
 }
 
 function viewFollowups(){
   var f=followups();
   var row=function(c){
-    return '<div class="fu"><span>'+dueBadge(c.nextStepDue)+'</span><span><a class="who" href="#contact-'+c.id+'">'+esc(c.name)+'</a> <span class="muted small">'+esc(c.company)+'</span><br>'+esc(c.nextStep)+'</span>'+
+    return '<div class="fu"><span>'+dueBadge(c.nextStepDue)+'</span><span><a class="who" href="#contact-'+c.id+'" data-act="open-contact" data-id="'+c.id+'">'+esc(c.name)+'</a> <span class="muted small">'+esc(c.company)+'</span><br>'+esc(c.nextStep)+'</span>'+
       '<span class="btns">'+btn('+1 week','snooze',{id:c.id,kind:'ghost',cls:'small'})+btn('Done','done-step',{id:c.id,icon:'check',cls:'small'})+'</span></div>';
   };
   var h='';
@@ -855,32 +1031,149 @@ function viewData(){
 function current(){
   var h=location.hash.replace(/^#\/?/,'');
   if (h.indexOf('contact-')===0) return {view:'contact', id:h.slice(8)};
+  if (h.indexOf('deal-')===0) return {view:'deal', id:h.slice(5)};
   return {view:h||'pipeline', id:null};
 }
 function render(){
   var r=current(), v;
   switch(r.view){
     case 'contacts': v=viewContacts(); break;
-    case 'contact':  v=viewContact(r.id); break;
+    case 'contact':  v=viewContacts(); break;
     case 'followups':v=viewFollowups(); break;
     case 'forecast': v=viewForecast(); break;
     case 'data':     v=viewData(); break;
-    default:         v=viewPipeline(); r.view='pipeline';
+    default:         v=viewPipeline(); if (r.view!=='deal') r.view='pipeline';
   }
   document.getElementById('pageTitle').textContent=v.title;
   document.getElementById('pageMeta').innerHTML=v.meta||'';
   document.getElementById('pageActions').innerHTML=v.actions||'';
   app.innerHTML=v.body;
   document.body.dataset.view=r.view;
-  if (r.view==='contacts') applySearch();
+  if (r.view==='contacts'||r.view==='contact') applySearch();
   app.dataset.route=location.hash||'#pipeline';
   document.title=v.title+' · Pipeline CRM';
-  var navKey = r.view==='contact' ? 'contacts' : r.view;
+  var navKey = r.view==='contact' ? 'contacts' : r.view==='deal' ? 'pipeline' : r.view;
   document.querySelectorAll('[data-nav]').forEach(function(a){ var on=a.dataset.nav===navKey; a.classList.toggle('on',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var f=followups(), n=f.overdue.length+f.thisWeek.length;
   document.getElementById('fuBadge').textContent = n ? String(n) : '';
+  renderPanel();
 }
-window.addEventListener('hashchange', function(){ closeDrawer(); render(); window.scrollTo(0,0); });
+
+/* ---------- Side panel controller ---------- */
+var sheet=document.getElementById('sheet'), sheetBody=document.getElementById('sheetBody');
+var panel={stack:[], opener:null}, hideTok=0, editing=null;
+function recordExists(kind,id){ return kind==='deal'?!!deal(id):kind==='contact'?!!contact(id):db.contacts.some(function(c){return c.company===id;}); }
+/* #contact-<id> and #deal-<id> links open the panel over the matching page */
+function routePanel(){
+  var r=current();
+  if (r.view==='contact'||r.view==='deal') panel.stack=[{kind:r.view,id:r.id,missing:!recordExists(r.view,r.id)}];
+  else panel.stack=[];
+}
+function openPanel(kind, id, push){
+  if (sheet.hidden || sheet.classList.contains('leaving')) panel.opener={id:id,el:document.activeElement};
+  var entry={kind:kind,id:id,missing:!recordExists(kind,id)};
+  if (push && panel.stack.length) panel.stack.push(entry); else panel.stack=[entry];
+  editing=null;
+  renderPanel(true);
+}
+function closePanel(){
+  if (!panel.stack.length && sheet.hidden) return;
+  panel.stack=[]; editing=null;
+  var r=current();
+  if (r.view==='contact'||r.view==='deal'){ history.replaceState(null,'', r.view==='contact'?'#contacts':'#pipeline'); render(); }
+  else renderPanel();
+  var o=panel.opener; panel.opener=null;
+  if (o){   // give focus back to what opened the panel (re-found if the page redrew)
+    var el=(o.el&&o.el!==document.body&&document.contains(o.el))?o.el:document.querySelector('#app [data-id="'+(window.CSS&&CSS.escape?CSS.escape(o.id):o.id)+'"]');
+    if (el && el.focus) el.focus({preventScroll:true});
+  }
+}
+function renderPanel(entering){
+  var top=panel.stack[panel.stack.length-1];
+  if (!top){
+    if (!sheet.hidden && !sheet.classList.contains('leaving')){
+      sheet.classList.add('leaving'); root.classList.remove('sheet-open');
+      var tok=++hideTok; setTimeout(function(){ if (tok===hideTok){ sheet.hidden=true; sheet.classList.remove('leaving'); } },180);
+    }
+    return;
+  }
+  var v=null, label=top.kind==='deal'?'Deal':top.kind==='contact'?'Contact':'Company';
+  if (top.missing) v={kind:label, title:label+' not found', del:'', body:'<div class="empty"><span class="ic-wrap">'+ic(top.kind==='deal'?'kanban':'users')+'</span><h3>'+label+' not found</h3><p>It may have been deleted.</p></div>'};
+  else if (top.kind==='deal'){ var d=deal(top.id); v=d&&panelDeal(d); }
+  else if (top.kind==='contact'){ var c=contact(top.id); v=c&&panelContact(c); }
+  else v=panelCompany(top.id);
+  if (!v){ panel.stack.pop(); return renderPanel(true); }   // record deleted (or company renamed away)
+  var keep=entering?0:sheetBody.scrollTop;
+  document.getElementById('sheetKind').textContent=v.kind;
+  document.getElementById('sheetTitle').textContent=v.title;
+  document.getElementById('sheetBack').hidden=panel.stack.length<2;
+  document.getElementById('sheetDel').innerHTML=v.del||'';
+  sheetBody.innerHTML=v.body; sheetBody.scrollTop=keep;
+  if (sheet.hidden || sheet.classList.contains('leaving')){
+    hideTok++; sheet.classList.remove('leaving'); sheet.hidden=false; sheet.classList.add('entering'); root.classList.add('sheet-open');
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ sheet.classList.remove('entering'); }); });
+    sheet.focus({preventScroll:true});
+  } else if (entering) sheet.focus({preventScroll:true});
+}
+
+/* ---------- Inline editing: click a field, change it, Enter or click away to save, Esc to cancel ---------- */
+function startEdit(b){
+  var kp=b.dataset.edit.split('.'), kind=kp[0], key=kp[1], id=b.dataset.id, type=b.dataset.type;
+  var rec=kind==='deal'?deal(id):contact(id); if (!rec) return;
+  var raw=rec[key]==null?'':String(rec[key]), input;
+  if (type==='contact'){
+    input=document.createElement('select');
+    input.innerHTML='<option value="">No contact</option>'+db.contacts.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+(c.company?' ('+esc(c.company)+')':'')+'</option>';}).join('');
+  } else {
+    input=document.createElement('input');
+    input.type={number:'number',date:'date',email:'email',tel:'tel'}[type]||'text';
+    if (type==='number'){ input.min='0'; input.step='any'; input.inputMode='decimal'; }
+    input.autocomplete='off';
+  }
+  input.value=raw;
+  input.className='field-input'+(b.classList.contains('f-title')?' f-title':'')+(b.classList.contains('f-value')?' f-value':'');
+  input.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^Edit /,''));
+  var wrap=document.createElement('span'); wrap.className='field-edit';
+  var err=document.createElement('span'); err.className='field-err'; err.setAttribute('role','alert');
+  wrap.appendChild(input); wrap.appendChild(err); b.replaceWith(wrap);
+  editing={kind:kind,key:key,id:id,input:input,err:err,raw:raw};
+  input.focus(); if (input.tagName==='INPUT' && input.type!=='date' && input.select) input.select();
+  input.addEventListener('keydown', function(e){
+    if (e.key==='Enter'){ e.preventDefault(); saveEdit(false); }
+    else if (e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); editing=null; renderPanel(); }
+  });
+  if (input.tagName==='SELECT') input.addEventListener('change', function(){ saveEdit(false); });
+  input.addEventListener('blur', function(){ setTimeout(function(){ if (editing && editing.input===input) saveEdit(true); },0); });
+}
+function validateField(kind,key,v){
+  if (kind==='deal'&&key==='title'&&!v) return 'Give the deal a name.';
+  if (kind==='deal'&&key==='value'&&v!==''&&(!isFinite(Number(v))||Number(v)<0)) return 'Value must be a number of dollars, zero or more.';
+  if (kind==='deal'&&key==='closeDate'&&!validDate(v)) return 'That isn’t a real date.';
+  if (kind==='contact'&&key==='name'&&!v) return 'A name is required.';
+  if (kind==='contact'&&key==='email'&&v&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'That email address doesn’t look right.';
+  return '';
+}
+function saveEdit(fromBlur){
+  var e=editing; if (!e) return;
+  var v=e.input.value.trim(), rec=e.kind==='deal'?deal(e.id):contact(e.id);
+  if (!rec){ editing=null; return; }
+  var msg=validateField(e.kind,e.key,v);
+  if (msg){
+    if (fromBlur){ editing=null; renderPanel(); toast(msg+' Nothing was changed.', {icon:'alert'}); }
+    else { e.err.textContent=msg; e.input.setAttribute('aria-invalid','true'); e.input.focus(); }
+    return;
+  }
+  var val=e.key==='value'?(v===''?0:Math.round(Number(v)*100)/100):e.key==='contactId'?(v||null):v;
+  editing=null;
+  if (String(val==null?'':val)===e.raw){ renderPanel(); return; }
+  commit('Updated '+(FIELD_LABELS[e.kind+'.'+e.key]||e.key), function(){
+    rec[e.key]=val;
+    if (e.kind==='deal') rec.updated=new Date().toISOString();
+    if (e.kind==='contact'&&e.key==='company') panel.stack.forEach(function(x){ if (x.kind==='company'&&x.id===e.raw) x.id=val; });
+  });
+}
+
+window.addEventListener('hashchange', function(){ closeDrawer(); routePanel(); render(); window.scrollTo(0,0); });
 
 /* ---------- Sidebar: collapse on desktop, drawer on phone ---------- */
 var root=document.documentElement, phoneMQ=window.matchMedia('(max-width:760px)');
@@ -918,6 +1211,7 @@ searchEl.addEventListener('keydown', function(e){
 document.addEventListener('keydown', function(e){
   var typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if (document.querySelector('dialog[open]')) return;
+  if (e.key==='Escape' && !sheet.hidden && !editing && !drag){ e.preventDefault(); closePanel(); return; }
   if (e.key==='Escape' && root.classList.contains('drawer-open')){ closeDrawer(); document.getElementById('menuBtn').focus(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key==='/' ){ e.preventDefault(); if (phoneMQ.matches && current().view!=='contacts') location.hash='#contacts'; searchEl.focus(); }
@@ -993,7 +1287,7 @@ contactForm.addEventListener('submit', function(e){
   if (!c){ c={id:uid(),notes:[],nextStep:'',nextStepDue:'',created:new Date().toISOString()}; db.contacts.push(c); }
   c.name=name; c.company=f.company.value.trim(); c.email=email; c.phone=f.phone.value.trim();
   save(); contactDlg.close();
-  if (isNew) location.hash='#contact-'+c.id; else render();
+  render(); if (isNew) openPanel('contact', c.id);
   toast(isNew?'Contact added':'Contact saved');
 });
 
@@ -1052,20 +1346,30 @@ function completeStep(id){
 
 document.addEventListener('click', function(e){
   if (suppressClick){ suppressClick=false; e.preventDefault(); e.stopPropagation(); return; }
-  var row=e.target.closest('tr[data-href]');
-  if (row && !e.target.closest('a,button,input,select,textarea')){ location.hash=row.dataset.href; return; }
+  var fieldBtn=e.target.closest('[data-edit]');
+  if (fieldBtn){ startEdit(fieldBtn); return; }
+  var row=e.target.closest('tr[data-open]');
+  if (row && !e.target.closest('a,button,input,select,textarea')){ openPanel(row.dataset.open, row.dataset.id); return; }
+  if (!sheet.hidden && !e.target.closest('#sheet,.toasts,dialog,#sidebar,#topbar,.card,a,button,input,select,textarea,label,[data-act]')) closePanel();
   var el=e.target.closest('[data-act], a[href]');
   if (!el || !el.dataset.act) return;
   var act=el.dataset.act, id=el.dataset.id;
   switch(act){
     case 'new-deal': openDeal(null, el.dataset.contact); break;
-    case 'open-deal': openDeal(id); break;
+    case 'open-deal': e.preventDefault(); openPanel('deal', id, !!el.closest('#sheet')); break;
+    case 'open-contact': e.preventDefault(); openPanel('contact', id, !!el.closest('#sheet')); break;
+    case 'open-company': openPanel('company', id, !!el.closest('#sheet')); break;
+    case 'panel-back': panel.stack.pop(); editing=null; renderPanel(true); break;
+    case 'panel-close': closePanel(); break;
+    case 'set-stage':
+      var sd=deal(id), to=el.dataset.stage;
+      if (sd && sd.stage!==to) commit('Moved “'+sd.title+'” to '+stage(to).name, function(){ sd.stage=to; sd.updated=new Date().toISOString(); });
+      break;
     case 'new-contact': openContact(null); break;
-    case 'edit-contact': openContact(id); break;
     case 'close-dlg': el.closest('dialog').close(); break;
     case 'delete-deal':
-      var d=deal(dealForm.id.value);
-      if (d){ dealDlg.close(); commit('Deleted “'+d.title+'”', function(){ db.deals.splice(db.deals.indexOf(d),1); }); }
+      var d=deal(id||dealForm.id.value);
+      if (d){ if (dealDlg.open) dealDlg.close(); if (current().view==='deal') history.replaceState(null,'','#pipeline'); commit('Deleted “'+d.title+'”', function(){ db.deals.splice(db.deals.indexOf(d),1); }); }
       break;
     case 'delete-contact':
       var c=contact(id), n=db.deals.filter(function(x){return x.contactId===id;}).length;
@@ -1099,11 +1403,11 @@ document.addEventListener('click', function(e){
   }
 });
 document.addEventListener('keydown', function(e){
-  if ((e.key==='Enter'||e.key===' ') && e.target.classList && e.target.classList.contains('card')){ e.preventDefault(); openDeal(e.target.dataset.id); }
+  if ((e.key==='Enter'||e.key===' ') && e.target.classList && e.target.classList.contains('card')){ e.preventDefault(); openPanel('deal', e.target.dataset.id); }
 });
 document.addEventListener('submit', function(e){
   var f=e.target;
-  if (f.id==='noteForm'){
+  if (f.classList.contains('note-form')){
     e.preventDefault();
     var c=contact(f.dataset.id), text=f.text.value.trim();
     if (!c || !text) { f.text.focus(); return; }
@@ -1195,6 +1499,7 @@ document.addEventListener('keydown', function(e){ if (e.key==='Escape' && drag &
 hydrateIcons();
 setCollapsed(uiGet('collapsed')==='1');
 load();
+routePanel();
 render();
 })();
 </script>

@@ -43,7 +43,7 @@
   },
   {
     "n": 8,
-    "title": "Clicking/tapping a card opens it prefilled; editing the value updates the column",
+    "title": "Clicking/tapping a card opens its details panel; editing the value in place updates the column",
     "desktop": "PASS",
     "phone": "PASS"
   },
@@ -73,7 +73,7 @@
   },
   {
     "n": 13,
-    "title": "Adding a contact opens their new page",
+    "title": "Adding a contact opens them in the panel",
     "desktop": "PASS",
     "phone": "PASS"
   },
@@ -85,7 +85,7 @@
   },
   {
     "n": 15,
-    "title": "Editing a contact’s details saves and persists",
+    "title": "Editing a contact’s details in place saves and persists",
     "desktop": "PASS",
     "phone": "PASS"
   },
@@ -211,7 +211,7 @@
   },
   {
     "n": 36,
-    "title": "Contacts table: initials avatar beside every name, open value, last activity; row opens the contact",
+    "title": "Contacts table: initials avatar beside every name, open value, last activity; row opens the contact panel",
     "desktop": "PASS",
     "phone": "PASS"
   },
@@ -224,6 +224,30 @@
   {
     "n": 38,
     "title": "Friendly empty states: no contacts offers one action; no search match offers Clear search",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 39,
+    "title": "Deal panel is read-first: key facts up top, no form fields, the board stays in place behind it",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 40,
+    "title": "Inline edits: Enter saves, Esc cancels, bad values are explained, Undo reverts",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 41,
+    "title": "From a deal: change stage, open the contact, then the company; Back returns step by step",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 42,
+    "title": "Opening a contact from Follow-ups keeps you on Follow-ups; Done works from the deal panel too",
     "desktop": "PASS",
     "phone": "PASS"
   }

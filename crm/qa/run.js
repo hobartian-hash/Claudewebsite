@@ -43,7 +43,10 @@ function helpers(page, ctx, phone, base) {
     async rendered(prefix) { await page.waitForFunction(p => { const a = document.getElementById('app'); return a.dataset.route === (location.hash || '#pipeline') && (!p || location.hash.startsWith(p)); }, prefix); },
     async go(hash) { await page.goto(base + '#' + hash); await H.rendered('#' + hash); },
     async openNav() { if (phone) { await page.tap('#menuBtn'); await page.waitForFunction(() => document.documentElement.classList.contains('drawer-open')); await page.waitForTimeout(250); } },
-    async nav(name) { await H.openNav(); await H.tap(`[data-nav="${name}"]`); await H.rendered('#' + name); },
+    async panel() { await page.waitForSelector('#sheet:not([hidden]):not(.entering)'); await page.waitForTimeout(260); return page.locator('#sheet'); },   // let the 200ms slide-in finish
+    async closePanel() { if (await page.isVisible('#sheet:not(.leaving)')) await H.tap('#sheetClose'); await page.waitForSelector('#sheet', { state: 'hidden' }); },
+    async editField(key, value) { await H.tap(`#sheet [data-edit="${key}"]`); const i = page.locator('#sheet .field-input'); await i.fill(value); await i.press('Enter'); },
+    async nav(name) { await H.closePanel(); await H.openNav(); await H.tap(`[data-nav="${name}"]`); await H.rendered('#' + name); },
     card(title) { return page.locator('.card', { has: page.locator('.t', { hasText: new RegExp('^' + title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }); },
     async colTitles(stage) { return page.$$eval(`.col[data-stage="${stage}"] .card .t`, els => els.map(e => e.textContent)); },
     async colTotal(stage) { return page.textContent(`.col[data-stage="${stage}"] .tot`); },
@@ -156,19 +159,18 @@ const tests = [
     await page.reload(); await page.waitForSelector('.board');
     ok((await H.colTitles('proposal')).includes('Event microsite'), 'still in Proposal after reload');
   }],
-  ['Clicking/tapping a card opens it prefilled; editing the value updates the column', async ({ page, H }) => {
+  ['Clicking/tapping a card opens its details panel; editing the value in place updates the column', async ({ page, H }) => {
     await H.go('pipeline');
     await H.tap(H.card('Annual report').locator('.t'));
-    await page.waitForSelector('#dealDlg[open]');
-    eq(await page.textContent('#dealDlgTitle'), 'Edit deal', 'dialog title');
-    eq(await page.inputValue('#d-title'), 'Annual report', 'title');
-    eq(await page.inputValue('#d-value'), '6500', 'value');
-    eq(await page.inputValue('#d-stage'), 'call', 'stage');
-    eq(await page.inputValue('#d-contact'), 'c7', 'contact');
-    await page.fill('#d-value', '10000');
-    await H.tap('#dealForm button[type=submit]');
+    await H.panel();
+    eq(await page.textContent('#sheetTitle'), 'Annual report', 'panel title');
+    eq((await page.textContent('#sheet [data-edit="deal.value"]')).trim(), '$6,500', 'value');
+    eq(await page.textContent('#sheet .seg .on'), 'Call', 'stage');
+    ok((await page.textContent('#sheet [data-edit="deal.contactId"]')).includes('Grace Thompson'), 'contact');
+    eq(await page.locator('#dealDlg[open]').count(), 0, 'no edit form');
+    await H.editField('deal.value', '10000');
     eq(await H.colTotal('call'), '$12,500', 'call total');
-    eq(await page.locator('#dealDlg[open]').count(), 0, 'dialog closed');
+    eq((await page.textContent('#sheet [data-edit="deal.value"]')).trim(), '$10,000', 'panel shows new value');
   }],
   ['"+ Deal" creates a deal in the chosen stage, linked to its contact', async ({ page, H }) => {
     await H.go('pipeline');
@@ -181,8 +183,8 @@ const tests = [
     await H.tap('#dealForm button[type=submit]');
     ok((await H.colTitles('proposal')).includes('Logo design'), 'in Proposal');
     eq(await page.textContent('.col[data-stage="proposal"] .ct'), '3', 'proposal count');
-    await H.go('contact-c6');
-    ok((await page.textContent('.panel:has(h2:text("Deals"))')).includes('Logo design'), 'listed on Liam’s page');
+    await H.go('contact-c6'); await H.panel();
+    ok((await page.textContent('#sheetBody')).includes('Logo design'), 'listed in Liam’s panel');
   }],
   ['Deal form rejects an empty name and a negative value', async ({ page, H }) => {
     await H.go('pipeline');
@@ -197,8 +199,9 @@ const tests = [
   }],
   ['Deleting a deal removes it straight away', async ({ page, H }) => {
     await H.go('pipeline');
-    await H.tap(H.card('Tour brochure').locator('.t'));
-    await H.tap('#dealDel');
+    await H.tap(H.card('Tour brochure').locator('.t')); await H.panel();
+    await H.tap('#sheet [data-act=delete-deal]');
+    await page.waitForSelector('#sheet', { state: 'hidden' });
     eq(await H.colTitles('lost'), [], 'lost column empty');
     ok((await page.textContent('.col[data-stage="lost"]')).includes('Drop a deal here'), 'empty-column hint');
     eq((await H.stored()).deals.length, 9, 'stored count');
@@ -215,13 +218,13 @@ const tests = [
     await page.fill('#search', '');
     eq(await page.locator('#contactList tbody tr:not([hidden])').count(), 8, 'cleared');
   }],
-  ['Adding a contact opens their new page', async ({ page, H }) => {
+  ['Adding a contact opens them in the panel', async ({ page, H }) => {
     await H.go('contacts');
     await H.tap('[data-act=new-contact]');
     await page.fill('#c-name', 'Ava Kowalski'); await page.fill('#c-company', 'Kowalski Joinery'); await page.fill('#c-email', 'ava@example.com');
     await H.tap('#contactForm button[type=submit]');
-    await H.rendered('#contact-');
-    eq(await page.textContent('h1'), 'Ava Kowalski', 'heading');
+    await H.panel();
+    eq(await page.textContent('#sheetTitle'), 'Ava Kowalski', 'panel title');
     eq((await H.stored()).contacts.length, 9, 'stored');
   }],
   ['Contact form requires a name and rejects a malformed email', async ({ page, H }) => {
@@ -234,20 +237,19 @@ const tests = [
     ok((await page.textContent('#contactErr')).includes('email'), 'email message');
     eq((await H.stored()).contacts.length, 8, 'nothing saved');
   }],
-  ['Editing a contact’s details saves and persists', async ({ page, H }) => {
-    await H.go('contact-c1');
-    await H.tap('[data-act=edit-contact]');
-    await page.fill('#c-phone', '0411 222 333'); await page.fill('#c-company', 'Harbourline Studio Pty Ltd');
-    await H.tap('#contactForm button[type=submit]');
-    await page.reload(); await page.waitForSelector('h1');
-    const facts = await page.textContent('.facts');
-    ok(facts.includes('0411 222 333') && facts.includes('Pty Ltd'), 'updated facts after reload');
-    eq(await page.getAttribute('.facts a[href^="tel:"]', 'href'), 'tel:0411222333', 'tap-to-call link');
+  ['Editing a contact’s details in place saves and persists', async ({ page, H }) => {
+    await H.go('contact-c1'); await H.panel();
+    await H.editField('contact.phone', '0411 222 333');
+    await H.editField('contact.company', 'Harbourline Studio Pty Ltd');
+    await page.reload(); await H.panel();
+    ok((await page.textContent('#sheet [data-edit="contact.phone"]')).includes('0411 222 333'), 'new phone after reload');
+    ok((await page.textContent('#sheet .rec-id')).includes('Harbourline Studio Pty Ltd'), 'new company after reload');
+    eq(await page.getAttribute('#sheet a[href^="tel:"]', 'href'), 'tel:0411222333', 'tap-to-call button');
   }],
   ['Contact page shows details, their deals and notes newest first', async ({ page, H }) => {
-    await H.go('contact-c1');
-    eq(await page.textContent('h1'), 'Sarah Mitchell', 'name');
-    eq(await page.getAttribute('.facts a[href^="mailto:"]', 'href'), 'mailto:sarah@example.com', 'email link');
+    await H.go('contact-c1'); await H.panel();
+    eq(await page.textContent('#sheetTitle'), 'Sarah Mitchell', 'name');
+    eq(await page.getAttribute('#sheet a[href^="mailto:"]', 'href'), 'mailto:sarah@example.com', 'email button');
     const deals = await page.$$eval('.deal-row', e => e.map(x => x.textContent));
     ok(deals.length === 2 && deals.some(d => d.includes('Website rebuild')) && deals.some(d => d.includes('SEO audit')), 'both deals');
     const notes = await page.$$eval('.note .txt', e => e.map(x => x.textContent));
@@ -259,7 +261,7 @@ const tests = [
     await page.fill('#note-text', 'Called — she’ll decide by Friday.');
     await H.tap('#noteForm button[type=submit]');
     eq(await page.textContent('.note .txt'), 'Called — she’ll decide by Friday.', 'new note on top');
-    await page.reload(); await page.waitForSelector('.note');
+    await page.reload(); await H.panel(); await page.waitForSelector('#sheet .note');
     eq(await page.textContent('.note .txt'), 'Called — she’ll decide by Friday.', 'survives reload');
     await H.tap('.note [data-act=delete-note]');
     eq(await page.locator('.note').count(), 2, 'deleted');
@@ -293,7 +295,7 @@ const tests = [
     await H.tap(page.locator('#thisweek .fu', { hasText: 'Grace Thompson' }).locator('[data-act=done-step]'));
     eq(await page.locator('#thisweek .fu').count(), 3, 'one fewer');
     eq(await page.textContent('#fuBadge'), '4', 'badge');
-    await H.go('contact-c7');
+    await H.go('contact-c7'); await H.panel();
     eq(await page.textContent('.note .txt'), 'Done: Send case study', 'logged');
     eq(await page.inputValue('#ns-text'), '', 'step cleared');
   }],
@@ -366,8 +368,8 @@ const tests = [
     eq(await page.locator('.card').count(), 10, 'restored');
   }],
   ['Deleting a contact keeps their deals, unlinked', async ({ page, H }) => {
-    await H.go('contact-c2');
-    await H.tap('[data-act=delete-contact]');
+    await H.go('contact-c2'); await H.panel();
+    await H.tap('#sheet [data-act=delete-contact]');
     await H.rendered('#contacts');
     eq(await page.locator('#contactList tbody tr').count(), 7, 'contact gone');
     await H.nav('pipeline');
@@ -378,8 +380,9 @@ const tests = [
     await H.tap('[data-act=new-contact]');
     await page.fill('#c-name', '<img src=x onerror="window.__xss=1">Bob');
     await H.tap('#contactForm button[type=submit]');
-    await H.rendered('#contact-');
-    ok((await page.textContent('h1')).startsWith('<img'), 'literal text in heading');
+    await H.panel();
+    ok((await page.textContent('#sheetTitle')).startsWith('<img'), 'literal text in panel title');
+    eq(await page.locator('#sheetBody img').count(), 0, 'nothing injected in the panel');
     await H.nav('contacts');
     eq(await page.evaluate(() => window.__xss), undefined, 'script did not run');
     eq(await page.locator('#app img').count(), 0, 'no element injected');
@@ -388,6 +391,13 @@ const tests = [
     const vw = page.viewportSize().width, vh = page.viewportSize().height;
     for (const r of ['pipeline', 'contacts', 'contact-c1', 'followups', 'forecast', 'data', 'contact-nope']) {
       await H.go(r);
+      if (r.startsWith('contact-')) {
+        await H.panel();
+        const sb = await page.locator('#sheet').boundingBox();
+        ok(sb.x >= 0 && sb.x + sb.width <= vw + 1, `${r}: panel fits the screen`);
+        if (r === 'contact-nope') eq(await page.textContent('#sheetTitle'), 'Contact not found', 'unknown contact');
+        await H.closePanel();
+      }
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       ok(sw <= vw, `${r}: page is ${sw}px wide in a ${vw}px screen`);
       await H.openNav();
@@ -398,14 +408,13 @@ const tests = [
       }
       if (H.phone) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
     }
-    eq(await page.textContent('h1'), 'Contact not found', 'unknown contact');
     ok(await page.isVisible('#menuBtn') === H.phone, 'menu button only on phone');
   }],
 
   ['Undo after deleting a deal brings it back', async ({ page, H }) => {
     await H.go('pipeline');
-    await H.tap(H.card('Tour brochure').locator('.t'));
-    await H.tap('#dealDel');
+    await H.tap(H.card('Tour brochure').locator('.t')); await H.panel();
+    await H.tap('#sheet [data-act=delete-deal]');
     eq(await H.colTitles('lost'), [], 'deleted');
     const t = page.locator('.toast', { hasText: 'Deleted “Tour brochure”' });
     ok(await t.isVisible(), 'toast with the deal name');
@@ -455,8 +464,8 @@ const tests = [
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.waitForTimeout(250);   // let colour transitions finish
-      for (const r of ['pipeline', 'contacts', 'forecast']) {
-        await H.go(r); await page.waitForTimeout(250);
+      for (const r of ['pipeline', 'contacts', 'forecast', 'contact-c1']) {
+        await H.go(r); await page.waitForTimeout(r.startsWith('contact-') ? 450 : 250);
         const bad = await page.evaluate(() => {
           const lum = c => { const m = c.match(/[\d.]+/g).map(Number); const unit = c.startsWith('color('); const [r, g, b] = m.slice(0, 3).map(v => { v = unit ? v : v / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
           const bgOf = el => { while (el) { const c = getComputedStyle(el).backgroundColor; const a = c.match(/[\d.]+/g); if (a && (a.length < 4 || +a[3] > .5)) return c; el = el.parentElement; } return getComputedStyle(document.body).backgroundColor; };
@@ -483,7 +492,7 @@ const tests = [
     }
   }],
 
-  ['Contacts table: initials avatar beside every name, open value, last activity; row opens the contact', async ({ page, H }) => {
+  ['Contacts table: initials avatar beside every name, open value, last activity; row opens the contact panel', async ({ page, H }) => {
     await H.go('contacts');
     const rows = page.locator('#contactList tbody tr');
     eq(await rows.count(), 8, 'rows');
@@ -493,8 +502,9 @@ const tests = [
     eq((await sarah.locator('.c-val').textContent()).trim(), '$12,000', 'open value');
     if (!H.phone) eq((await sarah.locator('.c-act').textContent()).trim(), '2 days ago', 'last activity from latest note');
     await H.tap(sarah.locator('.c-co'));
-    await H.rendered('#contact-c1');
-    eq(await page.textContent('h1'), 'Sarah Mitchell', 'opened by clicking the row');
+    await H.panel();
+    eq(await page.textContent('#sheetTitle'), 'Sarah Mitchell', 'opened in the panel by clicking the row');
+    eq(await page.evaluate(() => location.hash), '#contacts', 'still on the contacts page');
   }],
   ['Contacts table header stays put while scrolling (desktop); rows stack neatly on phone', async ({ page, H }) => {
     await H.go('contacts');
@@ -524,6 +534,67 @@ const tests = [
     eq(await page.locator('#noContacts .btn').count(), 1, 'exactly one action');
     await H.tap('#noContacts .btn');
     await page.waitForSelector('#contactDlg[open]');
+  }],
+
+  ['Deal panel is read-first: key facts up top, no form fields, the board stays in place behind it', async ({ page, H }) => {
+    await H.go('pipeline');
+    const before = await page.evaluate(() => scrollY);
+    await H.tap(H.card('Website rebuild').locator('.t')); await H.panel();
+    eq(await page.evaluate(() => location.hash), '#pipeline', 'page did not change');
+    eq(await page.locator('#sheet input:not([type=hidden]):not(.note-form *), #sheet select').count(), 0, 'nothing is in edit mode until clicked');
+    const txt = await page.textContent('#sheetBody');
+    for (const want of ['$12,000', '60% chance · $7,200 weighted', '15 Dec', 'in 14 days', 'Sarah Mitchell', 'Harbourline Studio', 'Send revised proposal', 'Liked the first draft'])
+      ok(txt.includes(want), `shows “${want}”`);
+    if (!H.phone) {
+      ok(await page.isVisible('.col[data-stage="lead"]'), 'board still visible beside the panel');
+      eq(await page.evaluate(() => scrollY), before, 'board kept its scroll position');
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet', { state: 'hidden' });
+    if (!H.phone) ok(await page.evaluate(() => document.activeElement?.closest('.card') !== null), 'focus returned to the card');
+  }],
+  ['Inline edits: Enter saves, Esc cancels, bad values are explained, Undo reverts', async ({ page, H }) => {
+    await H.go('pipeline');
+    await H.tap(H.card('Annual report').locator('.t')); await H.panel();
+    await H.editField('deal.title', 'Annual report 2026');
+    eq(await page.textContent('#sheetTitle'), 'Annual report 2026', 'renamed in the panel');
+    ok((await H.colTitles('call')).includes('Annual report 2026'), 'and on the board');
+    await H.tap('#sheet [data-edit="deal.value"]');
+    await page.locator('#sheet .field-input').fill('-40'); await page.locator('#sheet .field-input').press('Enter');
+    ok((await page.textContent('#sheet .field-err')).startsWith('Value must be'), 'explains a bad value');
+    await page.locator('#sheet .field-input').press('Escape');
+    eq((await page.textContent('#sheet [data-edit="deal.value"]')).trim(), '$6,500', 'Esc leaves it unchanged');
+    ok(await page.isVisible('#sheet'), 'Esc in a field does not close the panel');
+    await H.editField('deal.closeDate', '2026-12-10');
+    ok((await page.textContent('#sheet [data-edit="deal.closeDate"]')).includes('10 Dec · in 9 days'), 'date and countdown');
+    await H.tap(page.locator('.toast', { hasText: 'Updated expected close' }).locator('.undo'));
+    ok((await page.textContent('#sheet [data-edit="deal.closeDate"]')).includes('31 Dec'), 'Undo restored the date');
+  }],
+  ['From a deal: change stage, open the contact, then the company; Back returns step by step', async ({ page, H }) => {
+    await H.go('pipeline');
+    await H.tap(H.card('Brand refresh').locator('.t')); await H.panel();
+    await H.tap('#sheet .seg [data-stage=proposal]');
+    ok((await H.colTitles('proposal')).includes('Brand refresh'), 'board updated');
+    ok((await page.textContent('#dealOdds')).includes('60% chance'), 'odds updated');
+    await H.tap('#sheet [data-act=open-contact]'); await page.waitForFunction(() => document.getElementById('sheetTitle').textContent === 'Priya Natarajan');
+    eq(await page.locator('#sheet .deal-row').count(), 2, 'Priya’s two deals');
+    await H.tap('#sheet .rec-id [data-act=open-company]'); await page.waitForFunction(() => document.getElementById('sheetTitle').textContent === 'Fernhill Cider');
+    const co = await page.textContent('#sheetBody');
+    ok(co.includes('1 person') && co.includes('$10,200'), 'company people and open value');
+    await H.tap('#sheetBack'); await page.waitForFunction(() => document.getElementById('sheetTitle').textContent === 'Priya Natarajan');
+    await H.tap('#sheetBack'); await page.waitForFunction(() => document.getElementById('sheetTitle').textContent === 'Brand refresh');
+    ok(await page.isHidden('#sheetBack'), 'no Back at the first record');
+  }],
+  ['Opening a contact from Follow-ups keeps you on Follow-ups; Done works from the deal panel too', async ({ page, H }) => {
+    await H.go('followups');
+    await H.tap(page.locator('#thisweek .who', { hasText: 'Sarah Mitchell' })); await H.panel();
+    eq(await page.evaluate(() => location.hash), '#followups', 'still on Follow-ups');
+    eq(await page.textContent('#sheetTitle'), 'Sarah Mitchell', 'contact panel');
+    await H.tap('#sheet .deal-row:has-text("Website rebuild")'); await page.waitForFunction(() => document.getElementById('sheetTitle').textContent === 'Website rebuild');
+    await H.tap('#sheet .next [data-act=done-step]');
+    ok((await page.textContent('#sheet .next')).includes('No next step'), 'next step cleared in the panel');
+    await H.closePanel();
+    eq(await page.locator('#thisweek .fu').count(), 3, 'and removed from Follow-ups behind');
   }],
 ];
 
