@@ -205,15 +205,15 @@ const tests = [
   }],
   ['Contacts list is alphabetical; search filters it and says when nothing matches', async ({ page, H }) => {
     await H.go('pipeline'); await H.nav('contacts');
-    const names = await page.$$eval('#contactList a.row .nm', e => e.map(x => x.textContent));
+    const names = await page.$$eval('#contactList tbody .nm', e => e.map(x => x.textContent));
     eq(names.length, 8, 'row count');
     eq(names, [...names].sort((a, b) => a.localeCompare(b)), 'alphabetical');
     await page.fill('#search', 'fern');
-    eq(await page.$$eval('#contactList a.row:not([hidden]) .nm', e => e.map(x => x.textContent)), ['Priya Natarajan'], 'search by company');
+    eq(await page.$$eval('#contactList tbody tr:not([hidden]) .nm', e => e.map(x => x.textContent)), ['Priya Natarajan'], 'search by company');
     await page.fill('#search', 'zzz');
     ok(await page.isVisible('#noMatch'), 'no-match message');
     await page.fill('#search', '');
-    eq(await page.locator('#contactList a.row:not([hidden])').count(), 8, 'cleared');
+    eq(await page.locator('#contactList tbody tr:not([hidden])').count(), 8, 'cleared');
   }],
   ['Adding a contact opens their new page', async ({ page, H }) => {
     await H.go('contacts');
@@ -369,7 +369,7 @@ const tests = [
     await H.go('contact-c2');
     await H.tap('[data-act=delete-contact]');
     await H.rendered('#contacts');
-    eq(await page.locator('#contactList a.row').count(), 7, 'contact gone');
+    eq(await page.locator('#contactList tbody tr').count(), 7, 'contact gone');
     await H.nav('pipeline');
     ok((await H.card('Newsletter sponsorship').textContent()).includes('No contact'), 'deal kept, unlinked');
   }],
@@ -481,6 +481,49 @@ const tests = [
       const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; });
       ok(ring, 'first Tab stop shows a focus ring');
     }
+  }],
+
+  ['Contacts table: initials avatar beside every name, open value, last activity; row opens the contact', async ({ page, H }) => {
+    await H.go('contacts');
+    const rows = page.locator('#contactList tbody tr');
+    eq(await rows.count(), 8, 'rows');
+    eq(await page.locator('#contactList tbody .who .av').count(), 8, 'an avatar per row');
+    const sarah = rows.filter({ hasText: 'Sarah Mitchell' });
+    eq(await sarah.locator('.av').textContent(), 'SM', 'initials');
+    eq((await sarah.locator('.c-val').textContent()).trim(), '$12,000', 'open value');
+    if (!H.phone) eq((await sarah.locator('.c-act').textContent()).trim(), '2 days ago', 'last activity from latest note');
+    await H.tap(sarah.locator('.c-co'));
+    await H.rendered('#contact-c1');
+    eq(await page.textContent('h1'), 'Sarah Mitchell', 'opened by clicking the row');
+  }],
+  ['Contacts table header stays put while scrolling (desktop); rows stack neatly on phone', async ({ page, H }) => {
+    await H.go('contacts');
+    await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('crm.v1')); for (let i = 0; i < 40; i++) db.contacts.push({ id: 'x' + i, name: 'Test Person ' + i, company: 'Co ' + i, email: '', phone: '', nextStep: '', nextStepDue: '', notes: [] }); localStorage.setItem('crm.v1', JSON.stringify(db)); });
+    await page.reload(); await H.rendered('#contacts');
+    if (!H.phone) {
+      await page.mouse.wheel(0, 900); await page.waitForTimeout(200);
+      const th = await page.locator('#contactList th').first().boundingBox(), bar = await page.locator('#topbar').boundingBox();
+      ok(Math.abs(th.y - (bar.y + bar.height)) <= 1, `header sits under the top bar (${th.y} vs ${bar.y + bar.height})`);
+    } else {
+      ok(!(await page.isVisible('#contactList thead')), 'no column header on phone');
+      const r = await page.locator('#contactList tbody tr').first().boundingBox();
+      ok(r.width <= page.viewportSize().width && r.height < 120, `row ${Math.round(r.width)}×${Math.round(r.height)}`);
+    }
+  }],
+  ['Friendly empty states: no contacts offers one action; no search match offers Clear search', async ({ page, H }) => {
+    await H.go('contacts');
+    await page.fill('#search', 'zzz');
+    ok(await page.isVisible('#noMatch'), 'no-match state');
+    ok(!(await page.isVisible('#contactList')), 'empty table hidden');
+    await H.tap('#noMatch [data-act=clear-search]');
+    eq(await page.inputValue('#search'), '', 'search cleared');
+    eq(await page.locator('#contactList tbody tr:not([hidden])').count(), 8, 'all rows back');
+    await page.evaluate(() => localStorage.setItem('crm.v1', JSON.stringify({ version: 1, contacts: [], deals: [] })));
+    await page.reload(); await H.rendered('#contacts');
+    ok((await page.textContent('#noContacts')).includes('No contacts yet'), 'empty message');
+    eq(await page.locator('#noContacts .btn').count(), 1, 'exactly one action');
+    await H.tap('#noContacts .btn');
+    await page.waitForSelector('#contactDlg[open]');
   }],
 ];
 

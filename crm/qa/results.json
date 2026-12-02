@@ -208,5 +208,23 @@
     "title": "Text meets WCAG AA contrast in light and dark, and focus is visible",
     "desktop": "PASS",
     "phone": "PASS"
+  },
+  {
+    "n": 36,
+    "title": "Contacts table: initials avatar beside every name, open value, last activity; row opens the contact",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 37,
+    "title": "Contacts table header stays put while scrolling (desktop); rows stack neatly on phone",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 38,
+    "title": "Friendly empty states: no contacts offers one action; no search match offers Clear search",
+    "desktop": "PASS",
+    "phone": "PASS"
   }
 ]
