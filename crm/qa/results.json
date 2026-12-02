@@ -250,5 +250,23 @@
     "title": "Opening a contact from Follow-ups keeps you on Follow-ups; Done works from the deal panel too",
     "desktop": "PASS",
     "phone": "PASS"
+  },
+  {
+    "n": 43,
+    "title": "Cards show the deal name, value, close date, the contact’s next action and avatar; names never wrap",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 44,
+    "title": "Moving a deal to Won celebrates briefly (and quietly under reduced motion)",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 45,
+    "title": "Mid-drag: the card leaves a dashed gap, a lifted copy follows, the target column lights up",
+    "desktop": "PASS",
+    "phone": "PASS"
   }
 ]

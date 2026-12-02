@@ -596,6 +596,53 @@ const tests = [
     await H.closePanel();
     eq(await page.locator('#thisweek .fu').count(), 3, 'and removed from Follow-ups behind');
   }],
+
+  ['Cards show the deal name, value, close date, the contact’s next action and avatar; names never wrap', async ({ page, H }) => {
+    await H.go('pipeline');
+    const card = H.card('Website rebuild');
+    eq((await card.locator('.m b').textContent()), '$12,000', 'value');
+    eq((await card.locator('.m .d').textContent()), '15 Dec', 'close date');
+    eq((await card.locator('.na span').first().textContent()), 'Send revised proposal', 'next action');
+    eq((await card.locator('.na .due').textContent()), '2 Dec', 'next action due');
+    eq((await card.locator('.f .av').textContent()), 'SM', 'contact avatar');
+    eq((await card.locator('.who-btn span:last-child').textContent()), 'Sarah Mitchell', 'contact name');
+    const names = await page.$$eval('.card .who-btn span:last-child', els => els.map(e => Math.round(e.getBoundingClientRect().height)));
+    ok(names.every(h => h <= 20), `contact names stay on one line (${names.join(',')})`);
+    const steps = await page.$$eval('.card .na span:first-of-type', els => els.map(e => Math.round(e.getBoundingClientRect().height)));
+    ok(steps.every(h => h <= 34), `next steps use at most two lines (${steps.join(',')})`);
+    ok((await H.card('SEO audit').locator('.na').count()) === 0, 'no next action on won deals');
+    await H.tap(card.locator('.who-btn')); await H.panel();
+    eq(await page.textContent('#sheetTitle'), 'Sarah Mitchell', 'avatar opens the contact');
+  }],
+  ['Moving a deal to Won celebrates briefly (and quietly under reduced motion)', async ({ page, H }) => {
+    await H.go('pipeline');
+    await H.tap(H.card('Content retainer').locator('.t')); await H.panel();
+    await H.tap('#sheet .seg [data-stage=won]');
+    await page.waitForSelector('canvas.confetti', { state: 'attached', timeout: 1000 });
+    ok(await page.locator('.toast', { hasText: 'Won “Content retainer”' }).isVisible(), 'win toast');
+    await page.waitForSelector('canvas.confetti', { state: 'detached', timeout: 3000 });
+    ok((await H.colTitles('won')).includes('Content retainer'), 'in Won');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await H.closePanel();
+    await H.tap(H.card('Annual report').locator('.t')); await H.panel();
+    await H.tap('#sheet .seg [data-stage=won]');
+    await page.waitForTimeout(300);
+    eq(await page.locator('canvas.confetti').count(), 0, 'no confetti with reduced motion');
+    ok(await page.locator('.toast', { hasText: 'Won “Annual report”' }).isVisible(), 'toast still says so');
+  }],
+  ['Mid-drag: the card leaves a dashed gap, a lifted copy follows, the target column lights up', async ({ page, H }) => {
+    if (H.phone) return;   // the touch path is covered by the drag tests above
+    await H.go('pipeline');
+    const hb = await H.card('Brand refresh').boundingBox(), tb = await page.locator('.col[data-stage=call]').boundingBox();
+    await page.mouse.move(hb.x + 40, hb.y + 20); await page.mouse.down();
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + 60, { steps: 10 });
+    ok(await page.locator('.card.dragging').count() === 1, 'gap left behind');
+    ok(await page.locator('.drag-ghost').count() === 1, 'lifted copy');
+    ok(await page.locator('.col[data-stage=call].over').count() === 1, 'target highlighted');
+    await page.mouse.up();
+    ok(await page.locator('.card.just-moved').count() === 1, 'landed card flashes once');
+    eq(await page.locator('.drag-ghost, .col.over, .card.dragging').count(), 0, 'all cleaned up');
+  }],
 ];
 
 // ---------- runner ----------
