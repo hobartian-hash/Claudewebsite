@@ -42,7 +42,8 @@ function helpers(page, ctx, phone, base) {
     // Wait until the app has drawn the screen for the current URL (render sets #app[data-route]).
     async rendered(prefix) { await page.waitForFunction(p => { const a = document.getElementById('app'); return a.dataset.route === (location.hash || '#pipeline') && (!p || location.hash.startsWith(p)); }, prefix); },
     async go(hash) { await page.goto(base + '#' + hash); await H.rendered('#' + hash); },
-    async nav(name) { await page.click(`[data-nav="${name}"]`); await H.rendered('#' + name); },
+    async openNav() { if (phone) { await page.tap('#menuBtn'); await page.waitForFunction(() => document.documentElement.classList.contains('drawer-open')); await page.waitForTimeout(250); } },
+    async nav(name) { await H.openNav(); await H.tap(`[data-nav="${name}"]`); await H.rendered('#' + name); },
     card(title) { return page.locator('.card', { has: page.locator('.t', { hasText: new RegExp('^' + title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }); },
     async colTitles(stage) { return page.$$eval(`.col[data-stage="${stage}"] .card .t`, els => els.map(e => e.textContent)); },
     async colTotal(stage) { return page.textContent(`.col[data-stage="${stage}"] .tot`); },
@@ -61,7 +62,7 @@ function helpers(page, ctx, phone, base) {
       await handle.scrollIntoViewIfNeeded();
       const hb = await handle.boundingBox();
       const sx = hb.x + hb.width / 2, sy = hb.y + hb.height / 2;
-      const rectOf = () => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, targetSel);
+      const rectOf = () => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); const max = document.documentElement.scrollHeight - innerHeight; return { x: r.x, y: r.y, w: r.width, h: r.height, end: scrollY >= max - 1, start: scrollY <= 0 }; }, targetSel);
       const vh = page.viewportSize().height;
       if (!phone) {
         const r = await rectOf();
@@ -75,20 +76,29 @@ function helpers(page, ctx, phone, base) {
       const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       let x = sx, y = sy;
       await t('touchStart', x, y);
-      const navH = 62, safeTop = 70, bottom = vh - navH - 30;
-      for (let i = 0; i < 400; i++) {
+      const navH = 0, safeTop = 70, bottom = vh - 30;   // no bottom bar since the redesign: hold near the screen edge to auto-scroll
+      for (const t0 = Date.now(); Date.now() - t0 < 10000;) {   // hold for up to 10 s while the page edge-scrolls
         const r = await rectOf();
         const ty = r.y + Math.min(offsetY, r.h / 2), tx = r.x + r.w / 2;
-        if (ty > safeTop && ty < vh - navH - 80) {            // target on screen: glide there and let go
-          for (let k = 1; k <= 8; k++) await t('touchMove', x + (tx - x) * k / 8, y + (ty - y) * k / 8);
-          x = tx; y = ty; break;
+        if ((ty > safeTop + 60 || r.start) && (ty < vh - 90 || r.end) && ty > 0 && ty < vh) {   // target on screen (or page can't scroll further): glide there and let go
+          // re-aim after each move: the page may still be auto-scrolling from the edge
+          for (let k = 0; k < 6; k++) {
+            const q = await rectOf(), qx = q.x + q.w / 2, qy = q.y + Math.min(offsetY, q.h / 2);
+            if (Math.abs(qy - y) < 2 && Math.abs(qx - x) < 2) break;
+            x = qx; y = qy; await t('touchMove', x, y);
+          }
+          break;
         }
         // target off screen: hold the finger near the edge so the board auto-scrolls
         const ey = ty > y ? bottom : safeTop - 20;
         y = y + (ey - y) / 2; await t('touchMove', x, y);
       }
+      if (process.env.DEBUG) console.log('drop at', Math.round(x), Math.round(y), await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e && (e.id || e.className)) + ' scrollY=' + scrollY + ' max=' + (document.documentElement.scrollHeight - innerHeight) + ' hint=' + JSON.stringify(document.getElementById('boardHint')?.getBoundingClientRect()); }, [x, y]));
       await t('touchEnd', x, y);
       await cdp.detach();
+      // Chromium's touch emulation drops a tap that follows a synthetic drag within ~1s
+      // (seen on the pre-redesign build too), so pause before the next tap.
+      await page.waitForTimeout(2000);
     }
   };
   return H;
@@ -134,9 +144,9 @@ const tests = [
   }],
   ['Dropping a card outside any column changes nothing', async ({ page, H }) => {
     await H.go('pipeline');
-    await H.drag('Annual report', '.toolbar h1', { offsetY: 5 });
+    await H.drag('Annual report', '#boardHint', { offsetY: 5 });
     ok((await H.colTitles('call')).includes('Annual report'), 'still in Call');
-    eq(await page.locator('.ghost').count(), 0, 'drag ghost cleaned up');
+    eq(await page.locator('.drag-ghost').count(), 0, 'drag ghost cleaned up');
     eq(await page.locator('.card.dragging').count(), 0, 'no card left faded');
     eq(await page.locator('#dealDlg[open]').count(), 0, 'drag did not also open the dialog');
   }],
@@ -185,10 +195,10 @@ const tests = [
     ok(await page.locator('#dealDlg[open]').count() === 1, 'dialog stays open');
     eq((await H.stored()).deals.length, 10, 'nothing saved');
   }],
-  ['Deleting a deal removes it (after confirmation)', async ({ page, H }) => {
+  ['Deleting a deal removes it straight away', async ({ page, H }) => {
     await H.go('pipeline');
     await H.tap(H.card('Tour brochure').locator('.t'));
-    await H.tap('#dealDel'); await H.confirm();
+    await H.tap('#dealDel');
     eq(await H.colTitles('lost'), [], 'lost column empty');
     ok((await page.textContent('.col[data-stage="lost"]')).includes('Drop a deal here'), 'empty-column hint');
     eq((await H.stored()).deals.length, 9, 'stored count');
@@ -251,7 +261,7 @@ const tests = [
     eq(await page.textContent('.note .txt'), 'Called — she’ll decide by Friday.', 'new note on top');
     await page.reload(); await page.waitForSelector('.note');
     eq(await page.textContent('.note .txt'), 'Called — she’ll decide by Friday.', 'survives reload');
-    await H.tap('.note [data-act=delete-note]'); await H.confirm();
+    await H.tap('.note [data-act=delete-note]');
     eq(await page.locator('.note').count(), 2, 'deleted');
   }],
   ['Setting a next step with a due date puts it in this week’s follow-ups', async ({ page, H }) => {
@@ -271,7 +281,7 @@ const tests = [
   }],
   ['Follow-ups: overdue and due-this-week (Mon–Sun) are right; later ones excluded', async ({ page, H }) => {
     await H.go('followups');
-    ok((await page.textContent('.toolbar .sumline')).includes('30 Nov – 6 Dec'), 'week label');
+    ok((await page.textContent('#pageMeta')).includes('30 Nov – 6 Dec'), 'week label');
     eq(await page.$$eval('#overdue .who', e => e.map(x => x.textContent)), ["James O'Brien"], 'overdue');
     eq(await page.$$eval('#thisweek .who', e => e.map(x => x.textContent)), ['Grace Thompson', 'Sarah Mitchell', 'Priya Natarajan', 'Mei Chen'], 'this week, by date');
     ok(!(await page.textContent('#app')).includes('Tom Fletcher'), 'Tom (11 Dec) not shown');
@@ -357,7 +367,7 @@ const tests = [
   }],
   ['Deleting a contact keeps their deals, unlinked', async ({ page, H }) => {
     await H.go('contact-c2');
-    await H.tap('[data-act=delete-contact]'); await H.confirm();
+    await H.tap('[data-act=delete-contact]');
     await H.rendered('#contacts');
     eq(await page.locator('#contactList a.row').count(), 7, 'contact gone');
     await H.nav('pipeline');
@@ -374,19 +384,103 @@ const tests = [
     eq(await page.evaluate(() => window.__xss), undefined, 'script did not run');
     eq(await page.locator('#app img').count(), 0, 'no element injected');
   }],
-  ['Every page fits the screen with no sideways scroll; nav always reachable; bad link handled', async ({ page, H }) => {
+  ['Every page fits the screen with no sideways scroll; menu always reachable; bad link handled', async ({ page, H }) => {
     const vw = page.viewportSize().width, vh = page.viewportSize().height;
     for (const r of ['pipeline', 'contacts', 'contact-c1', 'followups', 'forecast', 'data', 'contact-nope']) {
       await H.go(r);
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       ok(sw <= vw, `${r}: page is ${sw}px wide in a ${vw}px screen`);
+      await H.openNav();
       for (const n of ['pipeline', 'contacts', 'followups', 'forecast', 'data']) {
         const b = await page.locator(`[data-nav="${n}"]`).boundingBox();
         ok(b && b.x >= 0 && b.x + b.width <= vw && b.y >= 0 && b.y + b.height <= vh, `${r}: nav "${n}" on screen`);
         if (H.phone) ok(b.height >= 40, `${r}: nav "${n}" tap target ${Math.round(b.height)}px tall`);
       }
+      if (H.phone) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
     }
     eq(await page.textContent('h1'), 'Contact not found', 'unknown contact');
+    ok(await page.isVisible('#menuBtn') === H.phone, 'menu button only on phone');
+  }],
+
+  ['Undo after deleting a deal brings it back', async ({ page, H }) => {
+    await H.go('pipeline');
+    await H.tap(H.card('Tour brochure').locator('.t'));
+    await H.tap('#dealDel');
+    eq(await H.colTitles('lost'), [], 'deleted');
+    const t = page.locator('.toast', { hasText: 'Deleted “Tour brochure”' });
+    ok(await t.isVisible(), 'toast with the deal name');
+    await H.tap(t.locator('.undo'));
+    eq(await H.colTitles('lost'), ['Tour brochure'], 'restored on the board');
+    eq((await H.stored()).deals.length, 10, 'restored in storage');
+  }],
+  ['Undo after dragging a deal puts it back in its old stage', async ({ page, H }) => {
+    await H.go('pipeline');
+    await H.drag('Brand refresh', '.col[data-stage="call"]');
+    ok((await H.colTitles('call')).includes('Brand refresh'), 'moved');
+    await H.tap(page.locator('.toast', { hasText: 'Brand refresh' }).locator('.undo'));
+    ok((await H.colTitles('lead')).includes('Brand refresh'), 'back in Lead');
+    eq(await page.textContent('[data-k=weighted]'), '$13,500', 'totals back');
+  }],
+  ['Toasts sit bottom-right (bottom on phone) and dismiss themselves', async ({ page, H }) => {
+    await H.go('followups');
+    await H.tap(page.locator('.fu', { hasText: 'Mei Chen' }).locator('[data-act=snooze]'));
+    const b = await page.locator('.toast').first().boundingBox(), vw = page.viewportSize().width, vh = page.viewportSize().height;
+    ok(b.y + b.height > vh - 120, 'near the bottom');
+    if (!H.phone) ok(b.x + b.width > vw - 60 && b.x > vw / 2, 'on the right');
+    else ok(b.x >= 0 && b.x + b.width <= vw, 'fits the phone');
+    await page.clock.runFor(8000).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 10000 });
+  }],
+  ['Sidebar collapses and remembers it (desktop); menu drawer opens and closes (phone)', async ({ page, H }) => {
+    await H.go('pipeline');
+    if (!H.phone) {
+      const w0 = (await page.locator('#sidebar').boundingBox()).width;
+      await H.tap('#sbToggle'); await page.waitForTimeout(300);
+      const w1 = (await page.locator('#sidebar').boundingBox()).width;
+      ok(w0 > 200 && w1 < 70, `width ${w0} → ${w1}`);
+      await page.reload(); await H.rendered('#pipeline'); await page.waitForTimeout(250);
+      ok((await page.locator('#sidebar').boundingBox()).width < 70, 'still collapsed after reload');
+      await page.keyboard.press('['); await page.waitForTimeout(300);
+      ok((await page.locator('#sidebar').boundingBox()).width > 200, '[ expands it');
+      ok(await page.isVisible('[data-nav=forecast]'), 'nav still visible');
+    } else {
+      ok((await page.locator('#sidebar').boundingBox()).x < -100, 'drawer hidden at rest');
+      await H.openNav();
+      eq(Math.round((await page.locator('#sidebar').boundingBox()).x), 0, 'drawer open');
+      await H.tap('[data-nav=forecast]'); await H.rendered('#forecast'); await page.waitForTimeout(250);
+      ok((await page.locator('#sidebar').boundingBox()).x < -100, 'closes after choosing a page');
+    }
+  }],
+  ['Text meets WCAG AA contrast in light and dark, and focus is visible', async ({ page, H }) => {
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(250);   // let colour transitions finish
+      for (const r of ['pipeline', 'contacts', 'forecast']) {
+        await H.go(r); await page.waitForTimeout(250);
+        const bad = await page.evaluate(() => {
+          const lum = c => { const m = c.match(/[\d.]+/g).map(Number); const unit = c.startsWith('color('); const [r, g, b] = m.slice(0, 3).map(v => { v = unit ? v : v / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+          const bgOf = el => { while (el) { const c = getComputedStyle(el).backgroundColor; const a = c.match(/[\d.]+/g); if (a && (a.length < 4 || +a[3] > .5)) return c; el = el.parentElement; } return getComputedStyle(document.body).backgroundColor; };
+          const out = [];
+          for (const el of document.querySelectorAll('body *')) {
+            if (!el.childNodes.length || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+            if (el.closest('[hidden],.sr-only,.drag-ghost,input,textarea,select,option,.kbd,.empty-col')) continue;
+            const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+            const st = getComputedStyle(el); if (st.visibility === 'hidden' || +st.opacity < .5) continue;
+            const a = lum(st.color), b = lum(bgOf(el)), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+            if (ratio < 4.5) out.push(`${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 24)}" ${ratio.toFixed(2)}`);
+          }
+          return out;
+        });
+        eq(bad, [], `${scheme} ${r}: low-contrast text`);
+      }
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+    await H.go('pipeline');
+    if (!H.phone) {
+      await page.keyboard.press('Tab');
+      const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; });
+      ok(ring, 'first Tab stop shows a focus ring');
+    }
   }],
 ];
 

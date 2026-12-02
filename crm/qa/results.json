@@ -61,7 +61,7 @@
   },
   {
     "n": 11,
-    "title": "Deleting a deal removes it (after confirmation)",
+    "title": "Deleting a deal removes it straight away",
     "desktop": "PASS",
     "phone": "PASS"
   },
@@ -175,7 +175,37 @@
   },
   {
     "n": 30,
-    "title": "Every page fits the screen with no sideways scroll; nav always reachable; bad link handled",
+    "title": "Every page fits the screen with no sideways scroll; menu always reachable; bad link handled",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 31,
+    "title": "Undo after deleting a deal brings it back",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 32,
+    "title": "Undo after dragging a deal puts it back in its old stage",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 33,
+    "title": "Toasts sit bottom-right (bottom on phone) and dismiss themselves",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 34,
+    "title": "Sidebar collapses and remembers it (desktop); menu drawer opens and closes (phone)",
+    "desktop": "PASS",
+    "phone": "PASS"
+  },
+  {
+    "n": 35,
+    "title": "Text meets WCAG AA contrast in light and dark, and focus is visible",
     "desktop": "PASS",
     "phone": "PASS"
   }
